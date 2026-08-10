@@ -79,6 +79,7 @@ export default async function handler(req, res) {
 
     return json(res, 200, {
       success: true,
+      id: acc.id,
       firstName: acc.first_name,
       lastName: acc.last_name,
       fullName: `${acc.last_name}, ${acc.first_name}`,
