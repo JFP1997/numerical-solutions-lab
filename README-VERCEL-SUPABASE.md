@@ -5,6 +5,19 @@ files (`Code.gs`, `appscript.json`, `Index.html`) are kept as the legacy
 version. This folder deploys the same app on **Vercel** (hosting + API routes)
 with **Supabase** (Postgres database + storage).
 
+## Live deployment
+
+| Thing | Where |
+|---|---|
+| **Production app** | https://numerical-solutions-lab.vercel.app |
+| **GitHub repo** | https://github.com/JFP1997/numerical-solutions-lab (private) |
+| **Vercel project** | https://vercel.com/jhundel-hobby/numerical-solutions-lab |
+| **Supabase project** | `plvsxzfrsybbcmthkueq` (region `ap-southeast-2`) |
+
+> 🔁 **Auto-deploy is wired up.** Every push to `main` on GitHub is
+> automatically deployed to Vercel production. Pull requests get preview
+> deployments. No manual deploy needed.
+
 ```
 ├─ api/                  Vercel serverless functions (replaces Code.gs endpoints)
 │   ├─ auth.js           session / register / login
@@ -16,7 +29,7 @@ with **Supabase** (Postgres database + storage).
 │   └─ client.js         drop-in `google.script.run` replacement (fetch-based)
 ├─ supabase/migrations/  0001_init.sql — schema (accounts, module_status, scores, attempts)
 ├─ scripts/connect.ps1   installs CLIs, signs you in, links the project
-├─ vercel.json           Vercel config (Node 20 functions, rewrites, CORS)
+├─ vercel.json           Vercel config (rewrites, CORS)
 ├─ package.json          scripts (dev, deploy, login, db:migrate, setup)
 └─ .env.example          environment variables to configure
 ```
@@ -69,13 +82,12 @@ Open the Command Palette → **Tasks: Run Task** → choose:
    ```
 3. Apply the schema:
    ```powershell
-   supabase db push
+   npm run db:migrate     # = supabase db push
    ```
-4. Create the storage bucket for solution files:
-   ```powershell
-   supabase storage create lab-files
-   ```
-   (or create a public bucket named `lab-files` in the Supabase dashboard.)
+   > ✅ Already applied to `plvsxzfrsybbcmthkueq` (migration `0001`).
+4. **Manual step — storage bucket.** The CLI can't create buckets; create a
+   **public** bucket named `lab-files` in the Supabase dashboard:
+   **Storage → New bucket → name `lab-files` → Public**.
 
 ---
 
@@ -103,12 +115,23 @@ vercel dev        # local development (http://localhost:3000)
 npm run deploy    # deploy to production (vercel --prod)
 ```
 
+**Everyday workflow (recommended):** make your changes, then
+
+```powershell
+git add -A
+git commit -m "describe the change"
+git push origin main
+```
+
+GitHub → Vercel integration deploys it automatically. If you changed the
+database schema, also run `npm run db:migrate` to push migrations to Supabase.
+
 ---
 
-## 5) Switch the front-end to this API
+## 5) Front-end ↔ API wiring
 
-The existing `Index.html` still uses `google.script.run`. To point it at the
-Vercel API, load the shim before the main script:
+`Index.html` uses `google.script.run`. Outside Apps Script it loads the shim
+**before** the main script, which redirects every call to the Vercel API:
 
 ```html
 <script src="lib/client.js"></script>
@@ -117,8 +140,7 @@ Vercel API, load the shim before the main script:
 
 `lib/client.js` maps every `google.script.run.<method>(...)` call to the matching
 `/api/...` route with identical response shapes, so no other front-end changes
-are needed. (`Index.html` at the repo root is the Apps Script version; copy it
-to a `web/` or `public/` folder if you want to keep them separate.)
+are needed.
 
 ---
 
