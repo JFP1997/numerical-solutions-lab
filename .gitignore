@@ -1,0 +1,12 @@
+node_modules/
+.env
+.env.local
+.env.*.local
+!.env.example
+.vercel/
+supabase/.temp/
+supabase/.branches/
+.DS_Store
+npm-debug.log*
+.vercel
+.env*

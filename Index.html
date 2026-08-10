@@ -1,0 +1,1192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <base target="_top">
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Numerical Solutions Laboratory</title>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['\\(','\\)']], displayMath: [['\\[','\\]']] },
+      svg: { fontCache: 'global' },
+      options: { skipHtmlTags: ['script','noscript','style','textarea','pre','code','annotation'] }
+    };
+  </script>
+  <script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-svg.js"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    :root {
+      --bg: #eef1f8;
+      --card: #ffffff;
+      --ink: #1c2333;
+      --muted: #6b7280;
+      --primary: #4f46e5;
+      --primary-2: #7c3aed;
+      --success: #16a34a;
+      --danger: #dc2626;
+      --warn: #d97706;
+      --border: #e5e7eb;
+      --radius: 14px;
+      --shadow: 0 10px 30px rgba(31, 41, 55, .08);
+    }
+    html, body { height: 100%; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background:
+        radial-gradient(1000px 500px at 85% -10%, rgba(124, 58, 237, .10), transparent 60%),
+        radial-gradient(800px 400px at -10% 20%, rgba(79, 70, 229, .10), transparent 60%),
+        var(--bg);
+      color: var(--ink);
+      -webkit-font-smoothing: antialiased;
+    }
+    button { font-family: inherit; cursor: pointer; }
+    input { font-family: inherit; }
+
+    /* ---------- Buttons ---------- */
+    .btn {
+      border: 1px solid transparent;
+      border-radius: 10px;
+      padding: 10px 18px;
+      font-size: 14px;
+      font-weight: 600;
+      transition: transform .06s ease, box-shadow .15s ease, background .15s ease;
+    }
+    .btn:active { transform: translateY(1px); }
+    .btn.primary {
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+      color: #fff;
+      box-shadow: 0 6px 16px rgba(79, 70, 229, .30);
+    }
+    .btn.primary:hover { box-shadow: 0 8px 20px rgba(79, 70, 229, .42); }
+    .btn.ghost { background: #fff; color: var(--ink); border-color: var(--border); }
+    .btn.ghost:hover { background: #f4f5fb; }
+    .btn:disabled { opacity: .45; cursor: not-allowed; box-shadow: none; }
+    .btn.block { width: 100%; }
+    .iconbtn { border: 0; background: none; font-size: 22px; color: var(--ink); padding: 4px 8px; }
+    .linklike { border: 0; background: none; color: var(--primary); font-size: 13px; margin-top: 14px; text-decoration: underline; }
+    .stafflink {
+      border: 0; background: none; color: #c3c7d1; font-size: 11px; margin-top: 18px;
+      text-decoration: underline; cursor: pointer;
+    }
+    .stafflink:hover { color: #9aa0ad; }
+
+    /* ---------- Layout / chrome ---------- */
+    .topbar {
+      display: flex; align-items: center; gap: 10px;
+      padding: 14px 20px; background: rgba(255,255,255,.75);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+      position: sticky; top: 0; z-index: 5;
+    }
+    .brand { font-size: 17px; color: var(--muted); }
+    .brand b { color: var(--ink); }
+    .tb-title { font-size: 16px; font-weight: 700; }
+    .tb-spacer { flex: 1; }
+    main { max-width: 960px; margin: 0 auto; padding: 24px 16px 64px; }
+
+    /* ---------- Auth ---------- */
+    .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
+    .auth-card {
+      background: var(--card); border-radius: 20px; box-shadow: var(--shadow);
+      padding: 34px 30px; width: 100%; max-width: 420px; text-align: center;
+    }
+    .auth-logo {
+      width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 16px;
+      display: grid; place-items: center; font-size: 30px; color: #fff;
+      background: linear-gradient(135deg, var(--primary), var(--primary-2));
+    }
+    .auth-card h1 { font-size: 22px; margin-bottom: 6px; }
+    .auth-card label { display: block; text-align: left; font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
+    .auth-card input {
+      width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px;
+      font-size: 15px; outline: none;
+    }
+    .auth-card input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
+    .reg-box { margin-top: 18px; padding: 16px; background: #f7f7fd; border: 1px dashed var(--border); border-radius: 12px; }
+    .reg-box p { font-size: 13px; color: var(--muted); margin-bottom: 8px; }
+    .reg-box input { margin-bottom: 8px; }
+
+    /* ---------- Dashboard ---------- */
+    .profile-card {
+      display: flex; align-items: center; gap: 16px; flex-wrap: wrap;
+      background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 20px; margin-bottom: 22px;
+    }
+    .avatar {
+      width: 54px; height: 54px; border-radius: 50%; color: #fff; font-weight: 700; font-size: 18px;
+      display: grid; place-items: center; background: linear-gradient(135deg, var(--primary), var(--primary-2));
+    }
+    .profile-card h2 { font-size: 19px; }
+    .progress { margin-left: auto; display: flex; align-items: center; gap: 12px; }
+    .ring {
+      --p: 0; width: 78px; height: 78px; border-radius: 50%; display: grid; place-items: center;
+      background: conic-gradient(var(--primary) calc(var(--p) * 1%), #e8ecf4 0);
+    }
+    .ring span { width: 60px; height: 60px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-weight: 700; }
+    .ring.big { width: 128px; height: 128px; margin: 0 auto 14px; }
+    .ring.big span { width: 100px; height: 100px; font-size: 26px; }
+
+    .modules { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+    .module-card {
+      background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 18px; display: flex; flex-direction: column; gap: 12px;
+      border-top: 4px solid var(--mc, var(--primary));
+    }
+    .mc-icon {
+      width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center;
+      font-size: 22px; color: #fff; background: var(--mc, var(--primary));
+    }
+    .mc-body h4 { font-size: 15px; }
+    .mc-body p { font-size: 13px; color: var(--muted); }
+    .pill {
+      align-self: flex-start; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px;
+    }
+    .pill.ok { background: #dcfce7; color: var(--success); }
+    .pill.muted { background: #f1f3f9; color: var(--muted); }
+    .pill.warn { background: #fef3c7; color: var(--warn); }
+
+    /* ---------- Module workspace ---------- */
+    .module-main { max-width: 820px; }
+    .stepper { display: flex; gap: 8px; justify-content: center; margin-bottom: 20px; flex-wrap: wrap; }
+    .stepper .step {
+      width: 40px; height: 40px; border-radius: 50%; border: 2px solid var(--border); background: #fff;
+      font-weight: 700; color: var(--muted); display: grid; place-items: center; transition: all .15s ease;
+    }
+    .stepper .step.active { border-color: var(--primary); background: var(--primary); color: #fff; }
+    .stepper .step.done { border-color: var(--success); background: #dcfce7; color: var(--success); }
+    .stepper .step.bad { border-color: var(--danger); background: #fee2e2; color: var(--danger); }
+
+    .problem-panel, .step-panel, .upload-panel {
+      background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow);
+      padding: 18px; margin-bottom: 16px; overflow-x: auto;
+    }
+    .problem-panel h3, .step-panel h3, .upload-panel h3 { font-size: 14px; margin-bottom: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+    .step-panel h3 { text-transform: none; color: var(--ink); font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+    .hintbox { background: #f4f6fd; border-left: 3px solid var(--primary); padding: 10px 12px; border-radius: 8px; font-size: 13px; margin-bottom: 14px; color: var(--ink); }
+
+    /* ---------- Matrices & inputs ---------- */
+    table.matread, table.matgrid { border-collapse: collapse; margin: 6px 0; }
+    table.matread td, table.matgrid td { padding: 2px; }
+    .matread td {
+      min-width: 52px; text-align: center; padding: 8px 10px; border: 1px solid var(--border);
+      background: #fafbff; border-radius: 6px; font-variant-numeric: tabular-nums;
+    }
+    .matread td.sep, .matgrid td.sep { border-left: 2px solid var(--primary); }
+    .cell {
+      width: 66px; padding: 8px 6px; text-align: center; font-size: 14px;
+      border: 1px solid var(--border); border-radius: 7px; outline: none;
+      font-variant-numeric: tabular-nums;
+    }
+    .cell:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
+    .cell.ok { border-color: var(--success); background: #dcfce7; }
+    .cell.bad { border-color: var(--danger); background: #fee2e2; }
+    .cell.sm { width: 54px; }
+
+    .fieldgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
+    .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
+    .field input { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; }
+    .field input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
+    .field input.ok { border-color: var(--success); background: #dcfce7; }
+    .field input.bad { border-color: var(--danger); background: #fee2e2; }
+
+    table.isetup { border-collapse: collapse; width: 100%; }
+    .isetup th, .isetup td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; font-size: 13px; }
+    .isetup th { background: #f4f5fb; }
+    .isetup .v { font-weight: 700; }
+    .isetup .coefs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+    .coef { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
+    .coef small { font-size: 11px; color: var(--muted); }
+
+    .nav-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 6px; }
+    .locknote {
+      background: #fef3c7; border: 1px solid #fde68a; color: #92400e;
+      border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 16px;
+      display: flex; align-items: center; gap: 8px;
+    }
+    .upload-panel .filerow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+    .chip { display: inline-flex; align-items: center; gap: 8px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 6px 12px; border-radius: 999px; font-size: 13px; }
+    .chip button { border: 0; background: none; color: var(--danger); font-size: 14px; }
+
+    /* ---------- Results ---------- */
+    .result-card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 36px 28px; width: 100%; max-width: 460px; text-align: center; }
+    .result-card h1 { font-size: 22px; margin: 6px 0; }
+    .msg { margin-top: 10px; font-size: 14px; color: var(--muted); }
+    .result-actions { display: flex; gap: 10px; justify-content: center; margin: 20px 0 8px; flex-wrap: wrap; }
+
+    /* ---------- Admin ---------- */
+    .tablewrap { overflow-x: auto; margin: 12px 0; }
+    table.datatable { border-collapse: collapse; width: 100%; font-size: 13px; }
+    .datatable td { border: 1px solid var(--border); padding: 6px 8px; text-align: left; }
+    .datatable tr:nth-child(even) { background: #fafbff; }
+    #adminData h3 { margin-top: 18px; font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+    .resetbox {
+      margin: 14px 0; background: #f7f7fd; border: 1px dashed var(--border);
+      border-radius: 10px; padding: 12px; display: flex; gap: 8px; align-items: center;
+      flex-wrap: wrap; font-size: 13px;
+    }
+    .resetbox input, .resetbox select { padding: 8px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
+    .breakdown { margin-top: 20px; text-align: left; }
+    .breakdown h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 10px; }
+    .minibar { width: 110px; height: 8px; border-radius: 999px; background: #e8ecf4; overflow: hidden; }
+    .minibar span { display: block; height: 100%; background: linear-gradient(90deg, var(--primary), var(--primary-2)); }
+    .emailline { margin-top: 6px; font-size: 13px; }
+    .emailline b { color: var(--ink); }
+
+    /* ---------- Overlay & toast ---------- */
+    #loading {
+      position: fixed; inset: 0; background: rgba(255,255,255,.6); backdrop-filter: blur(2px);
+      display: none; place-items: center; z-index: 50;
+    }
+    #loading.show { display: grid; }
+    .spinner {
+      width: 44px; height: 44px; border-radius: 50%;
+      border: 4px solid #e5e7eb; border-top-color: var(--primary);
+      animation: spin .8s linear infinite;
+    }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #toast {
+      position: fixed; bottom: 22px; left: 50%; transform: translateX(-50%) translateY(20px);
+      background: var(--ink); color: #fff; padding: 11px 18px; border-radius: 999px;
+      font-size: 14px; opacity: 0; pointer-events: none; transition: all .25s ease; z-index: 60;
+      max-width: 90vw; text-align: center;
+    }
+    #toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+    @media (max-width: 560px) {
+      .profile-card .progress { margin-left: 0; }
+      .topbar { padding: 10px 12px; }
+      .cell { width: 52px; padding: 7px 4px; }
+      .fieldgrid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
+    }
+  </style>
+</head>
+<body>
+  <div id="app"></div>
+  <div id="loading"><div class="spinner"></div></div>
+  <div id="toast"></div>
+
+  <script>
+    // Outside Google Apps Script (i.e. on Vercel + Supabase), load the API
+    // client shim so `google.script.run` keeps working against /api routes.
+    // In Apps Script, `google.script` is already injected, so nothing loads.
+    if (!window.google || !window.google.script) {
+      document.write('<script src="lib/client.js"><\/script>');
+    }
+  </script>
+
+  <script>
+    /* ================================================================
+       Numerical Solutions Laboratory — front-end
+       ================================================================ */
+
+    // ---------- State ----------
+    const S = {
+      view: 'login',
+      email: '',
+      loginMode: 'student',   // 'student' | 'staff' — same page, different credentials
+      pendingRegId: '',
+      student: null,       // {id, firstName, lastName, fullName, completedDbModules, latestScores, inProgressModules}
+      method: null,
+      problem: null,       // {matrixA, vectorB, targetN} for the current attempt
+      currentStep: 1,
+      answers: {},         // answers[step] = { key: value }
+      stepStatus: {},      // stepStatus[step] = 'correct' | 'wrong' | undefined
+      feedback: {},        // feedback[step] = { key: true/false }
+      lastResult: null,
+      pendingFile: null,   // { data, name, mime }
+      _adminScores: [],
+      _adminPin: '',
+    };
+
+    const META = {
+      cramers:    { name: "Cramer's Rule",          icon: "∇",  color: "#7c3aed", total: 5, iterative: false },
+      gaussian:   { name: "Gaussian Elimination",    icon: "▽",  color: "#2563eb", total: 4, iterative: false },
+      gaussjordan:{ name: "Gauss-Jordan Elimination",icon: "⬢",  color: "#0891b2", total: 5, iterative: false },
+      jacobi:     { name: "Jacobi Iteration",        icon: "↻",  color: "#ea580c", total: 5, iterative: true  },
+      seidel:     { name: "Gauss-Seidel Iteration",  icon: "⇄",  color: "#16a34a", total: 5, iterative: true  },
+    };
+
+    // ---------- Small helpers ----------
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    const fmt = (n) => { const v = Number(n); return isFinite(v) ? String(v) : '–'; };
+    const initials = (st) => esc(((st.firstName||'?')[0] || '') + ((st.lastName||'?')[0] || '')).toUpperCase();
+
+    function setLoading(on) { document.getElementById('loading').classList.toggle('show', !!on); }
+    function toast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg; t.classList.add('show');
+      clearTimeout(t._timer);
+      t._timer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+    // Re-render any \( ... \) LaTeX in the page after dynamic content changes.
+    function typeset() {
+      if (window.MathJax && MathJax.typesetPromise) {
+        try { MathJax.typesetPromise(); } catch (e) {}
+      }
+    }
+
+    // ---------- View router ----------
+    function setView(v) {
+      S.view = v;
+      switch (v) {
+        case 'login':     renderLogin(); break;
+        case 'register':  renderRegister(); break;
+        case 'pending':   renderPending(); break;
+        case 'dashboard': renderDashboard(); break;
+        case 'module':    renderModule(); break;
+        case 'results':   renderResults(); break;
+        case 'admin':     renderAdmin(); break;
+      }
+      typeset();
+      window.scrollTo(0, 0);
+    }
+
+    // ---------- Login / Register ----------
+    function renderLogin() {
+      document.getElementById('app').innerHTML = `
+        <div class="auth-wrap">
+          <div class="auth-card">
+            <div class="auth-logo">∑</div>
+            <h1>Numerical Solutions Laboratory</h1>
+            <p class="muted">Practice solving systems of linear equations step by step.</p>
+            <p class="emailline muted">Signed in as: <b>${esc(S.email) || '…'}</b></p>
+            <form onsubmit="event.preventDefault(); tryLogin();">
+              <label>Student ID Number</label>
+              <input id="loginId" placeholder="01-2526-123456" autocomplete="off">
+              <label>Password</label>
+              <input id="loginPwd" type="password" placeholder="••••••" autocomplete="off">
+              <button class="btn primary block" type="submit" style="margin-top:12px">Continue</button>
+            </form>
+            <div><button class="linklike" onclick="setView('register')">New student? Register</button></div>
+            <button class="stafflink" onclick="setView('admin')">Staff access</button>
+          </div>
+        </div>`;
+      const id = document.getElementById('loginId');
+      if (id) {
+        let saved = null;
+        try { saved = localStorage.getItem('numsol_id'); } catch (e) {}
+        if (saved) id.value = saved;
+        setTimeout(() => id.focus(), 60);
+      }
+      typeset();
+    }
+
+    function renderRegister() {
+      let saved = '';
+      try { saved = localStorage.getItem('numsol_id') || ''; } catch (e) {}
+      document.getElementById('app').innerHTML = `
+        <div class="auth-wrap">
+          <div class="auth-card">
+            <div class="auth-logo">✎</div>
+            <h1>Create your account</h1>
+            <p class="emailline muted">Signed in as: <b>${esc(S.email) || '…'}</b></p>
+            <form onsubmit="event.preventDefault(); tryRegister();">
+              <label>Student ID Number</label>
+              <input id="regId" value="${esc(saved)}" placeholder="01-2526-123456" autocomplete="off">
+              <label>First name</label>
+              <input id="regFirst" placeholder="First name" autocomplete="off">
+              <label>Last name</label>
+              <input id="regLast" placeholder="Last name" autocomplete="off">
+              <label>Password <span class="muted">(min 6 characters)</span></label>
+              <input id="regPwd" type="password" placeholder="••••••" autocomplete="new-password">
+              <button class="btn primary block" type="submit" style="margin-top:14px">Register &amp; Continue</button>
+            </form>
+            <div><button class="linklike" onclick="setView('login')">← Back to login</button></div>
+          </div>
+        </div>`;
+      setTimeout(() => { const f = document.getElementById('regFirst'); if (f) f.focus(); }, 60);
+      typeset();
+    }
+
+    function renderPending() {
+      document.getElementById('app').innerHTML = `
+        <div class="auth-wrap">
+          <div class="auth-card">
+            <div class="auth-logo">⏳</div>
+            <h1>Account pending approval</h1>
+            <p class="muted">Your account has been created but has not been approved yet.</p>
+            <p class="emailline muted">Signed in as: <b>${esc(S.email) || '…'}</b></p>
+            <p class="msg">Please wait for your instructor to approve your account, then log in again.</p>
+            <div class="result-actions">
+              <button class="btn primary" onclick="setView('login')">Back to login</button>
+            </div>
+          </div>
+        </div>`;
+      typeset();
+    }
+
+    function tryLogin() {
+      const id = document.getElementById('loginId').value.trim();
+      const pwd = document.getElementById('loginPwd').value;
+      if (!id || !pwd) return toast('Enter your student ID and password.');
+      doLogin(id, pwd);
+    }
+
+    function doLogin(id, password) {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success) {
+            S.student = res;
+            try { localStorage.setItem('numsol_id', id); } catch (e) {}
+            setView('dashboard');
+            toast('Welcome, ' + res.firstName + '!');
+          } else {
+            const code = res.code || '';
+            const msg = res.message || 'Unable to log in.';
+            if (code === 'notfound') {
+              S.pendingRegId = id;
+              setView('register');
+              toast(msg || 'Student not found — please register.');
+            } else if (code === 'pending') {
+              setView('pending');
+            } else {
+              // incorrect password / rejected / other: stay on the login page.
+              setView('login');
+              toast(msg);
+            }
+          }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .getDashboardData(id, password);
+    }
+
+    function tryRegister() {
+      const id = (document.getElementById('regId').value.trim()) || S.pendingRegId;
+      const f = document.getElementById('regFirst').value.trim();
+      const l = document.getElementById('regLast').value.trim();
+      const pwd = document.getElementById('regPwd').value;
+      if (!id || !f || !l || !pwd) return toast('Fill in all fields.');
+      if (pwd.length < 6) return toast('Password must be at least 6 characters.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success) {
+            if (res.pending) { setView('pending'); toast(res.message || 'Account created — awaiting approval.'); }
+            else { toast('Registered!'); doLogin(id, pwd); }
+          } else {
+            toast(res.message || 'Registration failed.');
+          }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .registerStudent(id, f, l, pwd);
+    }
+
+    function logout() {
+      try { localStorage.removeItem('numsol_id'); } catch(e) {}
+      S.student = null; S.method = null; S.problem = null; S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.pendingFile = null; S.lastResult = null; S.loginMode = 'student';
+      setView('login');
+    }
+
+    // ---------- Dashboard ----------
+    function renderDashboard() {
+      const st = S.student;
+      const completed = new Set(st.completedDbModules || []);
+      const inProgress = st.inProgressModules || [];
+      const scores = st.latestScores || {};
+      const doneCount = completed.size;
+      const pct = Math.round(doneCount / 5 * 100);
+      const cards = Object.keys(META).map(m => {
+        const meta = META[m];
+        const isInProgress = inProgress.includes(m);
+        const isDone = completed.has(m);
+        const score = scores[m];
+        let pill, btn, btnCls, sub;
+        if (isInProgress) { pill = '<span class="pill warn">In Progress</span>'; btn = 'Resume'; btnCls = 'primary'; sub = 'In progress — resume to continue'; }
+        else if (isDone) { pill = '<span class="pill ok">Finished · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Details'; btnCls = 'ghost'; sub = 'Completed'; }
+        else { pill = '<span class="pill muted">Pending</span>'; btn = 'Start'; btnCls = 'primary'; sub = 'Not started'; }
+        return `
+          <div class="module-card" style="--mc:${meta.color}">
+            <div class="mc-icon">${meta.icon}</div>
+            <div class="mc-body">
+              <h4>${meta.name}</h4>
+              <p>${sub}</p>
+            </div>
+            ${pill}
+            <button class="btn ${btnCls}" onclick="startModule('${m}')">${btn}</button>
+          </div>`;
+      }).join('');
+
+      document.getElementById('app').innerHTML = `
+        <header class="topbar">
+          <div class="brand">Numerical Solutions <b>Laboratory</b></div>
+          <div class="tb-spacer"></div>
+          <button class="btn ghost" onclick="logout()">Log out</button>
+        </header>
+        <main class="dash-main">
+          <section class="profile-card">
+            <div class="avatar">${initials(st)}</div>
+            <div>
+              <h2>${esc(st.firstName)} ${esc(st.lastName)}</h2>
+              <p class="muted">ID: ${esc(st.id)}</p>
+            </div>
+            <div class="progress">
+              <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
+              <p class="muted">${doneCount} of 5 modules completed</p>
+            </div>
+          </section>
+          <section class="modules">${cards}</section>
+        </main>`;
+    }
+
+    function startModule(m) {
+      S.method = m;
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success && res.status === 'in-progress') {
+            S.problem = { matrixA: res.matrixA, vectorB: res.vectorB, targetN: res.targetN };
+            S.currentStep = 1; S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.pendingFile = null;
+            setView('module');
+          } else if (res.success && res.status === 'finished') {
+            S.lastResult = { method: m, score: res.score, breakdown: [], fileUrl: '', alreadyDone: true };
+            setView('results');
+          } else {
+            toast((res && res.message) || 'Could not start the module.');
+          }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .startModule(S.student.id, m);
+    }
+    function backToDashboard() { setView('dashboard'); }
+
+    // ---------- Module workspace ----------
+    function stepTitle(m, step) {
+      const t = (S.problem && S.problem.targetN) || 12;
+      const maps = {
+        cramers: ["Compute \\(\\det(A)\\)", "Compute \\(\\det(A_1)\\) and \\(x_1\\)", "Compute \\(\\det(A_2)\\) and \\(x_2\\)", "Compute \\(\\det(A_3)\\) and \\(x_3\\)", "Compute \\(\\det(A_4)\\) and \\(x_4\\)"],
+        gaussian: ["Eliminate column 1", "Eliminate column 2", "Eliminate column 3", "Back-substitution"],
+        gaussjordan: ["Reduce pivot column 1", "Reduce pivot column 2", "Reduce pivot column 3", "Reduce pivot column 4", "Read off the solution"],
+        jacobi: ["Set up the equations", "Iterations 1 and 2", "Iterations 3 and 5", "Iteration 7", "Iteration \\(N\\) (\\(N = " + t + "\\))"],
+        seidel: ["Set up the equations", "Iterations 1 and 2", "Iterations 3 and 5", "Iteration 7", "Iteration \\(N\\) (\\(N = " + t + "\\))"],
+      };
+      return (maps[m] && maps[m][step - 1]) || ("Step " + step);
+    }
+
+    function matrixDisplay(A, B) {
+      let h = '<table class="matread"><tbody>';
+      for (let r = 0; r < A.length; r++) {
+        h += '<tr>';
+        for (let c = 0; c < A[r].length; c++) h += '<td>' + fmt(A[r][c]) + '</td>';
+        if (B) h += '<td class="sep">' + fmt(B[r]) + '</td>';
+        h += '</tr>';
+      }
+      return h + '</tbody></table>';
+    }
+
+    function replacedMatrix(colIndex) {
+      const A = S.problem.matrixA.map(r => r.slice());
+      const B = S.problem.vectorB;
+      for (let i = 0; i < 4; i++) A[i][colIndex] = B[i];
+      return A;
+    }
+
+    function matrixInputGrid(ans) {
+      let h = '<table class="matgrid"><tbody>';
+      for (let r = 0; r < 4; r++) {
+        h += '<tr>';
+        for (let c = 0; c < 4; c++) {
+          const k = 'r' + r + 'c' + c;
+          h += '<td><input class="cell" data-key="' + k + '" value="' + esc((ans && ans[k]) || '') + '" inputmode="decimal" aria-label="Row ' + (r+1) + ' Col ' + (c+1) + '"></td>';
+        }
+        const kb = 'r' + r + 'B';
+        h += '<td class="sep"><input class="cell" data-key="' + kb + '" value="' + esc((ans && ans[kb]) || '') + '" inputmode="decimal" aria-label="Row ' + (r+1) + ' constant"></td>';
+        h += '</tr>';
+      }
+      return h + '</tbody></table>';
+    }
+
+    function fieldGrid(fields, ans) {
+      let h = '<div class="fieldgrid">';
+      fields.forEach(f => {
+        const val = (ans && ans[f.key]) || '';
+        h += '<label class="field"><span>' + f.label + '</span><input data-key="' + f.key + '" value="' + esc(val) + '" inputmode="decimal"></label>';
+      });
+      return h + '</div>';
+    }
+
+    function iterativeSetupGrid(ans) {
+      let h = '<table class="isetup"><thead><tr><th>Variable</th><th>Constant \\(C\\)</th><th>Divisor \\(a_{ii}\\)</th><th>Other coefficients \\(a_{ij}\\)</th></tr></thead><tbody>';
+      for (let r = 0; r < 4; r++) {
+        const off = [];
+        for (let j = 0; j < 4; j++) if (j !== r) off.push(j);
+        h += '<tr><td class="v">\\(x_' + (r + 1) + '\\)</td>';
+        h += '<td><input class="cell" data-key="eq_r' + r + '_C" value="' + esc((ans && ans['eq_r' + r + '_C']) || '') + '" inputmode="decimal"></td>';
+        h += '<td><input class="cell" data-key="eq_r' + r + '_div" value="' + esc((ans && ans['eq_r' + r + '_div']) || '') + '" inputmode="decimal"></td>';
+        h += '<td class="coefs">';
+        off.forEach(j => {
+          h += '<span class="coef"><input class="cell sm" data-key="eq_r' + r + '_x' + j + '" value="' + esc((ans && ans['eq_r' + r + '_x' + j]) || '') + '" inputmode="decimal"><small>\\(x_' + (j + 1) + '\\)</small></span>';
+        });
+        h += '</td></tr>';
+      }
+      return h + '</tbody></table>';
+    }
+
+    function renderStepBody() {
+      const m = S.method, step = S.currentStep;
+      if (!S.problem) return '';
+      const ans = S.answers[step] || {};
+      const A = S.problem.matrixA, B = S.problem.vectorB;
+      const meta = META[m];
+
+      if (m === 'cramers') {
+        if (step === 1) {
+          return '<div class="hintbox">Compute the determinant of \\(A\\) below and enter it.</div>' +
+                 matrixDisplay(A, null) + fieldGrid([{ key: 'detA', label: '\\(\\det(A)\\)' }], ans);
+        }
+        const col = step - 2;
+        const R = replacedMatrix(col);
+        return '<div class="hintbox">Replace column \\( ' + (col + 1) + ' \\) of \\(A\\) with \\(\\mathbf{b}\\) to form \\(A_' + (col + 1) + '\\). Compute \\(\\det(A_' + (col + 1) + ')\\), then solve for \\(x_' + (col + 1) + '\\).</div>' +
+               matrixDisplay(R, null) +
+               fieldGrid([{ key: 'detA' + (col + 1), label: '\\(\\det(A_' + (col + 1) + ')\\)' }, { key: 'x' + (col + 1), label: '\\(x_' + (col + 1) + '\\)' }], ans);
+      }
+
+      if (meta.iterative) {
+        if (step === 1) {
+          return '<div class="hintbox">Rearrange each equation to isolate the diagonal variable: \\( x_i = \\dfrac{C_i - \\sum_{j \\neq i} a_{ij}\\,x_j}{a_{ii}} \\)</div>' +
+                 matrixDisplay(A, B) + iterativeSetupGrid(ans);
+        }
+        const groups = { 2: ['i1', 'i2'], 3: ['i3', 'i5'], 4: ['i7'], 5: ['iN'] }[step];
+        const fields = [];
+        groups.forEach(g => { for (let v = 1; v <= 4; v++) fields.push({ key: g + '_x' + v, label: g.toUpperCase() + ' \\(x_' + v + '\\)' }); });
+        return '<div class="hintbox">Enter the values for <b>' + groups.map(g => g.toUpperCase()).join(', ') + '</b>.</div>' + fieldGrid(fields, ans);
+      }
+
+      // Gaussian / Gauss-Jordan
+      const isMatrixStep = (m === 'gaussian' && step < 4) || (m === 'gaussjordan' && step < 5);
+      if (isMatrixStep) {
+        return '<div class="hintbox">Enter the augmented matrix \\([A \\mid \\mathbf{b}]\\) after performing step ' + step + ' row operations.</div>' + matrixInputGrid(ans);
+      }
+      return '<div class="hintbox">Read off \\(\\mathbf{x}\\) from your reduced matrix.</div>' +
+             fieldGrid([{ key: 'x1', label: '\\(x_1\\)' }, { key: 'x2', label: '\\(x_2\\)' }, { key: 'x3', label: '\\(x_3\\)' }, { key: 'x4', label: '\\(x_4\\)' }], ans);
+    }
+
+    function stepperHTML() {
+      const total = META[S.method].total;
+      let h = '<div class="stepper">';
+      for (let i = 1; i <= total; i++) {
+        const st = S.stepStatus[i] || 'none';
+        let cls = '';
+        if (i === S.currentStep) cls += ' active';
+        if (st === 'correct') cls += ' done';
+        if (st === 'wrong') cls += ' bad';
+        h += '<button class="step' + cls + '" data-step="' + i + '" onclick="goToStep(' + i + ')" aria-label="Step ' + i + '"><span class="num">' + i + '</span></button>';
+      }
+      return h + '</div>';
+    }
+
+    function allStepsCorrect() {
+      const total = META[S.method].total;
+      for (let s = 1; s <= total; s++) if (S.stepStatus[s] !== 'correct') return false;
+      return true;
+    }
+
+    function renderModule() {
+      const m = S.method, meta = META[m], total = meta.total;
+      document.getElementById('app').innerHTML = `
+        <header class="topbar">
+          <button class="btn ghost" onclick="exitModule()">Exit</button>
+          <div class="tb-title">${meta.name}</div>
+          <div class="tb-spacer"></div>
+          <button class="btn ghost" onclick="checkAll()">Check All</button>
+          <button class="btn primary" id="submitBtn" onclick="submitLab()">Submit</button>
+        </header>
+        <main class="module-main">
+          <div class="locknote">🔒 Attempt in progress — your problem is locked. Exiting or refreshing records your current score.</div>
+          <div id="stepper">${stepperHTML()}</div>
+          <section class="problem-panel">
+            <h3>Problem — \\(A \\mid \\mathbf{b}\\)</h3>
+            <div id="problemMatrix">${matrixDisplay(S.problem.matrixA, S.problem.vectorB)}</div>
+          </section>
+          <section class="step-panel">
+            <div class="step-head">
+              <h3><span>Step ${S.currentStep} of ${total}: ${stepTitle(m, S.currentStep)}</span>
+                  <button class="btn primary" onclick="checkStep()">Check Step</button></h3>
+            </div>
+            <div id="stepBody">${renderStepBody()}</div>
+          </section>
+          <section class="upload-panel">
+            <h3>Solution file <span class="muted">(optional)</span></h3>
+            <div class="filerow">
+              <input type="file" id="fileInput" onchange="onFileSelected(this)">
+              <div id="fileChip"></div>
+            </div>
+            <p class="muted" style="font-size:12px;margin-top:8px">PDF, Word, Excel, images… up to 10&nbsp;MB.</p>
+          </section>
+          <div class="nav-row">
+            <button class="btn ghost" onclick="goToStep(${S.currentStep - 1})" ${S.currentStep > 1 ? '' : 'disabled'}>← Previous</button>
+            <button class="btn ghost" onclick="goToStep(${S.currentStep + 1})" ${S.currentStep < total ? '' : 'disabled'}>Next →</button>
+          </div>
+        </main>`;
+      updateUploadUI();
+      if (S.feedback[S.currentStep]) applyFeedback(S.currentStep, S.feedback[S.currentStep]);
+      typeset();
+    }
+
+    function goToStep(n) {
+      const total = META[S.method].total;
+      if (n < 1) n = 1;
+      if (n > total) n = total;
+      S.currentStep = n;
+      renderModule();
+    }
+
+    // ---------- Validation ----------
+    function applyFeedback(step, cells) {
+      const body = document.getElementById('stepBody');
+      if (!body) return;
+      for (const key in cells) {
+        const inp = body.querySelector('input[data-key="' + key + '"]');
+        if (inp) {
+          inp.classList.remove('ok', 'bad');
+          inp.classList.add(cells[key] ? 'ok' : 'bad');
+        }
+      }
+    }
+
+    function checkStep() {
+      const step = S.currentStep;
+      const answers = S.answers[step] || {};
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          S.feedback[step] = res.cells || {};
+          S.stepStatus[step] = res.isCorrect ? 'correct' : 'wrong';
+          applyFeedback(step, S.feedback[step]);
+          syncChrome();
+          toast(res.isCorrect ? '✅ Step correct!' : '❌ Not correct yet — check the highlighted cells.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .validateMethodStep(S.student.id, S.method, step, answers);
+    }
+
+    function checkAll() {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          for (const s in res.stepResults) {
+            const r = res.stepResults[s];
+            S.feedback[s] = r.cells;
+            S.stepStatus[s] = r.isCorrect ? 'correct' : 'wrong';
+          }
+          renderModule();
+          toast(res.correctCount === res.total
+            ? '🎉 All steps correct — you can submit!'
+            : 'Checked: ' + res.correctCount + ' of ' + res.total + ' steps correct.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .validateAllSteps(S.student.id, S.method, S.answers);
+    }
+
+    function syncChrome() {
+      // Submit is always enabled — partial credit is given for incomplete work.
+      const steps = document.querySelectorAll('.stepper .step');
+      steps.forEach(b => {
+        const n = Number(b.getAttribute('data-step'));
+        const st = S.stepStatus[n] || 'none';
+        b.classList.remove('active', 'done', 'bad');
+        if (n === S.currentStep) b.classList.add('active');
+        if (st === 'correct') b.classList.add('done');
+        if (st === 'wrong') b.classList.add('bad');
+      });
+    }
+
+    // Persist input values + clear feedback when the user edits
+    document.addEventListener('input', (e) => {
+      const el = e.target.closest('input[data-key]');
+      if (!el || S.view !== 'module') return;
+      const step = S.currentStep;
+      S.answers[step] = S.answers[step] || {};
+      S.answers[step][el.getAttribute('data-key')] = el.value;
+      el.classList.remove('ok', 'bad');
+      if (S.stepStatus[step]) { delete S.stepStatus[step]; delete S.feedback[step]; }
+      syncChrome();
+    });
+
+    // ---------- Upload ----------
+    function onFileSelected(input) {
+      const file = input.files && input.files[0];
+      if (!file) { S.pendingFile = null; updateUploadUI(); return; }
+      if (file.size > 10 * 1024 * 1024) { toast('File too large (max 10 MB).'); input.value = ''; return; }
+      const reader = new FileReader();
+      reader.onload = () => {
+        const b64 = String(reader.result).split(',')[1] || '';
+        S.pendingFile = { data: b64, name: file.name, mime: file.type || 'application/octet-stream' };
+        updateUploadUI();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    function updateUploadUI() {
+      const chip = document.getElementById('fileChip');
+      const inp = document.getElementById('fileInput');
+      if (!chip) return;
+      if (S.pendingFile) {
+        chip.innerHTML = '<span class="chip">📎 ' + esc(S.pendingFile.name) + ' <button onclick="clearFile()" aria-label="Remove file">✕</button></span>';
+        if (inp) inp.style.display = 'none';
+      } else {
+        chip.innerHTML = '';
+        if (inp) inp.style.display = '';
+      }
+    }
+    function clearFile() { S.pendingFile = null; updateUploadUI(); }
+
+    // ---------- Submit ----------
+    function submitLab() {
+      const m = S.method;
+      if (!confirm('Submit your lab now? Your current answers will be scored and this attempt will be closed.')) return;
+      setLoading(true);
+      const f = S.pendingFile;
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success) {
+            S.lastResult = { method: m, score: res.score, correctCount: res.correctCount, total: res.total, breakdown: res.breakdown || [], fileUrl: res.fileUrl };
+            markFinishedLocally(m, res.score);
+            setView('results');
+          } else {
+            toast((res && res.message) || 'Submission failed.');
+          }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .finalizeLab(S.student.id, m, S.answers, f ? f.data : null, f ? f.name : null, f ? f.mime : null);
+    }
+
+    // Exit without finishing: records the current (partial) score and closes the attempt.
+    function exitModule() {
+      if (allStepsCorrect()) { toast('All steps are correct — just press Submit.'); return; }
+      if (!confirm('Exit now? Your current score will be recorded and this attempt will be closed.')) return;
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success) {
+            S.lastResult = { method: S.method, score: res.score || 0, correctCount: res.correctCount || 0, total: res.total || 0, breakdown: res.breakdown || [], fileUrl: res.fileUrl || '', exited: true };
+            markFinishedLocally(S.method, res.score || 0);
+            setView('results');
+          } else {
+            toast((res && res.message) || 'Could not record your score.');
+          }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .giveUpLab(S.student.id, S.method, S.answers);
+    }
+
+    // Warn + best-effort record when the student tries to refresh/close mid-attempt.
+    window.addEventListener('beforeunload', (e) => {
+      if (S.view === 'module' && S.method && S.problem && !allStepsCorrect()) {
+        try { google.script.run.giveUpLab(S.student.id, S.method, S.answers); } catch (err) {}
+        e.preventDefault();
+        e.returnValue = '';
+      }
+    });
+
+    function markFinishedLocally(m, score) {
+      if (S.student) {
+        if (!S.student.completedDbModules) S.student.completedDbModules = [];
+        if (!S.student.completedDbModules.includes(m)) S.student.completedDbModules.push(m);
+        S.student.latestScores = S.student.latestScores || {};
+        S.student.latestScores[m] = score;
+        S.student.inProgressModules = (S.student.inProgressModules || []).filter(x => x !== m);
+      }
+    }
+
+    // ---------- Results ----------
+    function renderResults() {
+      const r = S.lastResult;
+      const total = r.total || (r.breakdown && r.breakdown.length) || (META[r.method] ? META[r.method].total : 0);
+      let correct = 0, pct = r.score || 0;
+      if (r.breakdown && r.breakdown.length) {
+        correct = r.breakdown.filter(b => b.isCorrect).length;
+        pct = Math.round(r.breakdown.reduce((a, b) => a + b.fraction, 0) / r.breakdown.length);
+      }
+      let msg;
+      if (r.alreadyDone) msg = 'This module has already been submitted. Contact your instructor to retake it.';
+      else if (r.exited) msg = 'Your score has been recorded — this attempt is now closed.';
+      else msg = pct === 100 ? 'Perfect score — excellent work!'
+        : pct >= 75 ? 'Great job — almost there.'
+        : pct >= 50 ? 'Good effort — review the steps and try again.'
+        : 'Keep practicing — review the feedback on each step.';
+
+      let breakdownHTML = '';
+      if (r.breakdown && r.breakdown.length) {
+        breakdownHTML = '<div class="breakdown"><h3>Step Breakdown</h3><table class="datatable"><tbody>';
+        r.breakdown.forEach(b => {
+          breakdownHTML += '<tr><td>Step ' + b.step + '</td><td>' + b.earned + ' / ' + b.total + ' cells</td>' +
+            '<td><div class="minibar"><span style="width:' + b.fraction + '%"></span></div></td>' +
+            '<td>' + (b.isCorrect ? '✅' : '❌') + '</td></tr>';
+        });
+        breakdownHTML += '</tbody></table></div>';
+      }
+
+      document.getElementById('app').innerHTML = `
+        <div class="auth-wrap">
+          <div class="result-card">
+            <div class="ring big" style="--p:${pct}"><span>${pct}%</span></div>
+            <h1>${META[r.method].name}</h1>
+            <p class="muted">${r.breakdown && r.breakdown.length ? correct + ' of ' + total + ' steps fully correct' : 'Final score'}</p>
+            <p class="msg">${msg}</p>
+            ${breakdownHTML}
+            <div class="result-actions">
+              <button class="btn primary" onclick="setView('dashboard')">Back to Dashboard</button>
+              <button class="btn ghost" onclick="window.print()">Print</button>
+            </div>
+            ${r.fileUrl && r.fileUrl !== 'No File Uploaded'
+              ? '<p class="muted" style="margin-top:8px">File: <a href="' + esc(r.fileUrl) + '" target="_blank" rel="noopener">view on Google Drive</a></p>' : ''}
+          </div>
+        </div>`;
+    }
+
+    // ---------- Admin / Instructor (dedicated portal) ----------
+    function renderAdmin() {
+      document.getElementById('app').innerHTML = `
+        <div class="auth-wrap">
+          <div class="auth-card">
+            <div class="auth-logo">🎓</div>
+            <h1>Instructor Portal</h1>
+            <p class="emailline muted">Signed in as: <b>${esc(S.email) || '…'}</b></p>
+            <form onsubmit="event.preventDefault(); adminLogin();">
+              <label>Instructor PIN</label>
+              <input id="adminPin" type="password" placeholder="••••••">
+              <button class="btn primary block" type="submit" style="margin-top:12px">Unlock</button>
+            </form>
+            <div><button class="linklike" onclick="setView('login')">← Back to login</button></div>
+          </div>
+        </div>`;
+      setTimeout(() => { const p = document.getElementById('adminPin'); if (p) p.focus(); }, 60);
+      typeset();
+    }
+
+    function adminLogin() {
+      const pin = document.getElementById('adminPin').value;
+      S._adminPin = pin;
+      if (!pin) return toast('Enter the PIN.');
+      refreshAdmin();
+    }
+
+    function refreshAdmin() {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success) renderAdminPortal(res.data, res.adminName);
+          else toast(res.message || 'Could not open the portal. Please log in again.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .getAdminData(S._adminPin);
+    }
+
+    function renderAdminPortal(data, adminName) {
+      const scores = data.scores || [];
+      const accounts = data.accounts || [];
+      const status = data.status || [];
+      const attempts = data.attempts || [];
+      const pending = data.pending || [];
+      S._adminScores = scores;
+      S._pendingAccounts = pending;
+      S._adminAccounts = accounts;
+
+      const totalStudents = accounts.filter(a => String(a[4]).trim().toLowerCase() === 'student').length || 1;
+      const approved = accounts.filter(a => String(a[5]).trim().toLowerCase() === 'approved').length;
+
+      let pendingHTML = '<h3>Pending Approvals (' + pending.length + ')</h3>';
+      if (!pending.length) pendingHTML += '<p class="muted">No accounts waiting for approval.</p>';
+      else {
+        pendingHTML += '<div class="tablewrap"><table class="datatable"><tbody>';
+        pending.forEach((p, i) => {
+          pendingHTML += '<tr><td>' + esc(p[0]) + '</td><td>' + esc(p[1] + ' ' + p[2]) + '</td><td>' + esc(p[3]) + '</td>' +
+            '<td><button class="btn primary" onclick="adminApproveRow(' + i + ',\'approve\')">Approve</button> ' +
+            '<button class="btn ghost" onclick="adminApproveRow(' + i + ',\'reject\')">Reject</button></td></tr>';
+        });
+        pendingHTML += '</tbody></table></div>';
+      }
+
+      let accountsHTML = '<h3>Accounts — status &amp; review (' + accounts.length + ')</h3>';
+      if (!accounts.length) accountsHTML += '<p class="muted">No accounts yet.</p>';
+      else {
+        accountsHTML += '<div class="tablewrap"><table class="datatable"><tbody>';
+        accounts.forEach((a, i) => {
+          const st = String(a[5] || '').trim().toLowerCase();
+          const mark = st === 'approved' ? '✅' : (st === 'pending' ? '⏳' : '❌');
+          const noPwd = (!a[9] || a[9] === '') ? ' <span class="muted">(no pwd)</span>' : '';
+          accountsHTML += '<tr><td>' + esc(a[0]) + '</td><td>' + esc(a[1] + ' ' + a[2]) + '</td><td>' + esc(a[3]) + '</td>' +
+            '<td>' + esc(a[4]) + '</td><td>' + mark + ' ' + esc(st) + noPwd + '</td>' +
+            '<td><button class="btn ghost" onclick="adminResetPwdRow(' + i + ')">Reset pwd</button> ' +
+            (st === 'pending'
+              ? '<button class="btn primary" onclick="adminApproveById(' + i + ',\'approve\')">Approve</button>'
+              : '<button class="btn ghost" onclick="adminApproveById(' + i + ',\'reject\')">Reject</button>') +
+            '</td></tr>';
+        });
+        accountsHTML += '</tbody></table></div>';
+      }
+
+      const addForm =
+        '<div class="resetbox"><b>Add account:</b> ' +
+        '<input id="addId" placeholder="ID (01-2526-123456)"> ' +
+        '<input id="addFirst" placeholder="First name"> ' +
+        '<input id="addLast" placeholder="Last name"> ' +
+        '<input id="addEmail" placeholder="Email (optional)"> ' +
+        '<select id="addRole"><option value="student">Student</option><option value="admin">Admin</option></select> ' +
+        '<input id="addPwd" type="password" placeholder="Password (students)"> ' +
+        '<button class="btn primary" onclick="adminAddAccount()">Add</button></div>';
+
+      const moduleReset =
+        '<div class="resetbox"><b>Reset a module (allow retake):</b> ' +
+        '<input id="resetId" placeholder="Student ID"> ' +
+        '<select id="resetMethod">' +
+        '<option value="cramers">Cramer</option><option value="gaussian">Gaussian</option>' +
+        '<option value="gaussjordan">Gauss-Jordan</option><option value="jacobi">Jacobi</option><option value="seidel">Gauss-Seidel</option>' +
+        '</select> <button class="btn ghost" onclick="adminReset()">Reset</button></div>';
+
+      document.getElementById('app').innerHTML = `
+        <header class="topbar">
+          <div class="brand">Instructor <b>Portal</b></div>
+          <div class="tb-spacer"></div>
+          <button class="btn ghost" onclick="logout()">Log out</button>
+        </header>
+        <main class="dash-main">
+          <section class="profile-card">
+            <div class="avatar">🎓</div>
+            <div>
+              <h2>${esc(adminName || 'Instructor')}</h2>
+              <p class="muted">${esc(S.email || '')}</p>
+            </div>
+            <div class="progress">
+              <div class="ring" style="--p:${Math.round(approved / totalStudents * 100)}"><span>${totalStudents}</span></div>
+              <p class="muted">${approved} approved · ${pending.length} pending</p>
+            </div>
+          </section>
+          <div style="margin:0 0 16px"><button class="btn primary" onclick="downloadScoresCSV()">⬇ Download scores CSV</button></div>
+          ${moduleReset}
+          ${addForm}
+          ${pendingHTML}
+          ${accountsHTML}
+          <h3>Module Status (${status.length})</h3>${tableHTML(status)}
+          <h3>Scores (${scores.length})</h3>${tableHTML(scores)}
+          <h3>Attempts (${attempts.length})</h3>${tableHTML(attempts)}
+        </main>`;
+      typeset();
+    }
+
+    function adminApproveRow(i, action) {
+      const acct = S._pendingAccounts[i];
+      if (!acct) return;
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success) { toast(action === 'approve' ? 'Account approved.' : 'Account rejected.'); refreshAdmin(); }
+          else toast(res.message || 'Update failed.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .adminApprove(S._adminPin, acct[0], action);
+    }
+
+    function adminApproveById(i, action) {
+      const acct = S._adminAccounts[i];
+      if (!acct) return;
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success) { toast('Updated.'); refreshAdmin(); }
+          else toast(res.message || 'Update failed.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .adminApprove(S._adminPin, acct[0], action);
+    }
+
+    function adminResetPwdRow(i) {
+      const acct = S._adminAccounts[i];
+      if (!acct) return;
+      const np = prompt('New password for ' + acct[0] + ' (' + acct[1] + ' ' + acct[2] + '):', '');
+      if (np == null) return;
+      if (np.length < 6) return toast('Password must be at least 6 characters.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success) { toast('Password reset.'); refreshAdmin(); }
+          else toast(res.message || 'Reset failed.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .adminResetPassword(S._adminPin, acct[0], np);
+    }
+
+    function adminAddAccount() {
+      const id = document.getElementById('addId').value.trim();
+      const f = document.getElementById('addFirst').value.trim();
+      const l = document.getElementById('addLast').value.trim();
+      const email = document.getElementById('addEmail').value.trim();
+      const role = document.getElementById('addRole').value;
+      const pwd = document.getElementById('addPwd').value;
+      if (!id || !f || !l) return toast('Fill in ID, first and last name.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success) { toast('Account added.'); refreshAdmin(); }
+          else toast(res.message || 'Could not add account.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .adminAddAccount(S._adminPin, id, f, l, email, role, pwd);
+    }
+
+    function adminReset() {
+      const sid = document.getElementById('resetId').value.trim();
+      const method = document.getElementById('resetMethod').value;
+      if (!sid) return toast('Enter a student ID.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res.success) { toast('Module reset — student can retake it.'); refreshAdmin(); }
+          else toast(res.message || 'Reset failed.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .adminResetModule(S._adminPin, sid, method);
+    }
+
+    function tableHTML(rows) {
+      if (!rows || !rows.length) return '<p class="muted">No data yet.</p>';
+      const maxCols = Math.min(rows[0].length, 10);
+      let h = '<div class="tablewrap"><table class="datatable"><tbody>';
+      rows.slice(0, 300).forEach(r => {
+        h += '<tr>' + r.slice(0, maxCols).map(c => '<td>' + esc(c) + '</td>').join('') + '</tr>';
+      });
+      return h + '</tbody></table></div>';
+    }
+
+    function downloadScoresCSV() {
+      const rows = S._adminScores || [];
+      if (!rows.length) return toast('No scores to export.');
+      const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = 'scores.csv';
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }
+
+    // ---------- Boot ----------
+    window.addEventListener('load', () => {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(emailRes => {
+          setLoading(false);
+          S.email = (emailRes && emailRes.email) || '';
+          // Always show the login page first — no auto-login past the gate.
+          setView('login');
+        })
+        .withFailureHandler(() => { setLoading(false); setView('login'); })
+        .getCurrentUserEmail();
+    });
+  </script>
+</body>
+</html>

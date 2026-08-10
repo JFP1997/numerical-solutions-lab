@@ -1,0 +1,24 @@
+{
+  "name": "numerical-solutions-lab",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vercel dev",
+    "start": "vercel dev",
+    "build": "vercel build",
+    "deploy": "vercel --prod",
+    "login:vercel": "vercel login",
+    "login:supabase": "supabase login",
+    "link": "vercel link",
+    "db:migrate": "supabase db push",
+    "setup": "powershell -ExecutionPolicy Bypass -File scripts/connect.ps1"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2.45.0"
+  },
+  "devDependencies": {
+    "supabase": "^1.191.0",
+    "vercel": "^37.0.0"
+  }
+}

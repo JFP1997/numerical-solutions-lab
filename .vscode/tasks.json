@@ -1,0 +1,35 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "Install Vercel + Supabase CLIs (needs Node.js)",
+      "type": "shell",
+      "command": "npm install -g vercel@latest supabase@latest",
+      "problemMatcher": []
+    },
+    {
+      "label": "Sign in to Vercel",
+      "type": "shell",
+      "command": "vercel login",
+      "problemMatcher": []
+    },
+    {
+      "label": "Sign in to Supabase",
+      "type": "shell",
+      "command": "supabase login",
+      "problemMatcher": []
+    },
+    {
+      "label": "Link Vercel project",
+      "type": "shell",
+      "command": "vercel link",
+      "problemMatcher": []
+    },
+    {
+      "label": "Run connect script (install CLIs + sign in + link)",
+      "type": "shell",
+      "command": "powershell -ExecutionPolicy Bypass -File scripts/connect.ps1",
+      "problemMatcher": []
+    }
+  ]
+}
