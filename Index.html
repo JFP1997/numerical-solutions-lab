@@ -43,21 +43,9 @@
     button { font-family: inherit; cursor: pointer; }
     input, select, textarea { font-family: inherit; }
 
-    /* ---------- Buttons ---------- */
-    .btn {
-      border: 1px solid transparent;
-      border-radius: 10px;
-      padding: 10px 18px;
-      font-size: 14px;
-      font-weight: 600;
-      transition: transform .06s ease, box-shadow .15s ease, background .15s ease;
-    }
+    .btn { border: 1px solid transparent; border-radius: 10px; padding: 10px 18px; font-size: 14px; font-weight: 600; transition: transform .06s ease, box-shadow .15s ease, background .15s ease; }
     .btn:active { transform: translateY(1px); }
-    .btn.primary {
-      background: linear-gradient(135deg, var(--primary), var(--primary-2));
-      color: #fff;
-      box-shadow: 0 6px 16px rgba(79, 70, 229, .30);
-    }
+    .btn.primary { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; box-shadow: 0 6px 16px rgba(79, 70, 229, .30); }
     .btn.primary:hover { box-shadow: 0 8px 20px rgba(79, 70, 229, .42); }
     .btn.ghost { background: #fff; color: var(--ink); border-color: var(--border); }
     .btn.ghost:hover { background: #f4f5fb; }
@@ -71,25 +59,15 @@
     .stafflink { border: 0; background: none; color: #c3c7d1; font-size: 11px; margin-top: 18px; text-decoration: underline; cursor: pointer; }
     .stafflink:hover { color: #9aa0ad; }
 
-    /* ---------- LMS shell ---------- */
-    .side {
-      position: fixed; left: 0; top: 0; bottom: 0; width: var(--side-w);
-      background: linear-gradient(180deg, #141a2e, #1e2440);
-      color: #d7dbea; display: flex; flex-direction: column;
-      transform: translateX(-100%); transition: transform .24s cubic-bezier(.4,0,.2,1);
-      z-index: 40; overflow-y: auto;
-    }
+    /* LMS shell */
+    .side { position: fixed; left: 0; top: 0; bottom: 0; width: var(--side-w); background: linear-gradient(180deg, #141a2e, #1e2440); color: #d7dbea; display: flex; flex-direction: column; transform: translateX(-100%); transition: transform .24s cubic-bezier(.4,0,.2,1); z-index: 40; overflow-y: auto; }
     .side.open { transform: translateX(0); box-shadow: 14px 0 40px rgba(15,20,40,.35); }
     .side-brand { display: flex; align-items: center; gap: 10px; padding: 20px 18px 14px; font-size: 16px; font-weight: 700; color: #fff; }
     .side-brand .logo { width: 36px; height: 36px; border-radius: 10px; display: grid; place-items: center; font-size: 20px; background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
     .side-user { padding: 0 18px 14px; font-size: 12px; color: #9aa3c0; border-bottom: 1px solid rgba(255,255,255,.08); margin-bottom: 10px; }
     .side-user b { color: #fff; font-size: 13px; display: block; }
     .nav-label { padding: 14px 18px 6px; font-size: 11px; text-transform: uppercase; letter-spacing: .6px; color: #6f7aa3; }
-    .nav-item {
-      display: flex; align-items: center; gap: 11px; width: 100%; text-align: left;
-      background: none; border: 0; color: #c6cbe0; padding: 10px 18px; font-size: 14px;
-      border-left: 3px solid transparent; transition: background .15s ease, color .15s ease;
-    }
+    .nav-item { display: flex; align-items: center; gap: 11px; width: 100%; text-align: left; background: none; border: 0; color: #c6cbe0; padding: 10px 18px; font-size: 14px; border-left: 3px solid transparent; transition: background .15s ease, color .15s ease; }
     .nav-item:hover { background: rgba(255,255,255,.06); color: #fff; }
     .nav-item.active { background: rgba(79,70,229,.22); color: #fff; border-left-color: var(--primary); }
     .nav-item .n-ico { width: 22px; text-align: center; font-size: 16px; }
@@ -102,37 +80,25 @@
     .scrim { position: fixed; inset: 0; background: rgba(10,15,35,.35); opacity: 0; pointer-events: none; transition: opacity .24s ease; z-index: 30; }
     .scrim.show { opacity: 1; pointer-events: auto; }
 
-    .topbar {
-      display: flex; align-items: center; gap: 10px;
-      padding: 12px 18px; background: rgba(255,255,255,.8);
-      backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
-      position: sticky; top: 0; z-index: 25;
-    }
-    .brand { font-size: 15px; color: var(--muted); }
-    .brand b { color: var(--ink); }
+    .topbar { display: flex; align-items: center; gap: 10px; padding: 12px 18px; background: rgba(255,255,255,.8); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border); position: sticky; top: 0; z-index: 25; flex-wrap: wrap; }
     .tb-title { font-size: 16px; font-weight: 700; display: flex; align-items: center; gap: 8px; }
     .tb-spacer { flex: 1; }
     .lms-main { max-width: 980px; margin: 0 auto; padding: 24px 16px 72px; }
+    .timerbox { display: inline-flex; align-items: center; gap: 6px; background: #f1f5ff; border: 1px solid #c7d2fe; color: var(--primary); font-weight: 800; font-size: 14px; padding: 6px 12px; border-radius: 999px; font-variant-numeric: tabular-nums; }
+    .timerbox.urgent { background: #fef2f2; border-color: #fecaca; color: var(--danger); animation: pulse 1s infinite; }
+    @keyframes pulse { 50% { opacity: .6; } }
 
-    /* ---------- Auth ---------- */
+    /* Auth */
     .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
-    .auth-card {
-      background: var(--card); border-radius: 20px; box-shadow: var(--shadow);
-      padding: 34px 30px; width: 100%; max-width: 420px; text-align: center;
-    }
+    .auth-card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 34px 30px; width: 100%; max-width: 420px; text-align: center; }
     .auth-logo { width: 60px; height: 60px; margin: 0 auto 14px; border-radius: 16px; display: grid; place-items: center; font-size: 30px; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
     .auth-card h1 { font-size: 22px; margin-bottom: 6px; }
     .auth-card label { display: block; text-align: left; font-size: 13px; font-weight: 600; margin: 16px 0 6px; }
     .auth-card input { width: 100%; padding: 12px 14px; border: 1px solid var(--border); border-radius: 10px; font-size: 15px; outline: none; }
     .auth-card input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
 
-    /* ---------- Home / dashboard ---------- */
-    .hero {
-      background: linear-gradient(135deg, #1f2454, #4f46e5 60%, #7c3aed);
-      color: #fff; border-radius: 18px; padding: 22px 24px; margin-bottom: 22px;
-      display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
-      box-shadow: 0 14px 34px rgba(79,70,229,.30);
-    }
+    /* Home */
+    .hero { background: linear-gradient(135deg, #1f2454, #4f46e5 60%, #7c3aed); color: #fff; border-radius: 18px; padding: 22px 24px; margin-bottom: 22px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap; box-shadow: 0 14px 34px rgba(79,70,229,.30); }
     .hero .avatar { width: 58px; height: 58px; border-radius: 50%; background: rgba(255,255,255,.18); display: grid; place-items: center; font-weight: 800; font-size: 20px; }
     .hero h2 { font-size: 21px; }
     .hero p { font-size: 13px; opacity: .85; }
@@ -151,40 +117,48 @@
     .pill.warn { background: #fef3c7; color: var(--warn); }
     .pill.qz { background: #ede9fe; color: var(--primary-2); }
 
-    /* ---------- Activity workspace ---------- */
+    /* Activity workspace */
     .module-main { max-width: 860px; }
     .locknote { background: #fef3c7; border: 1px solid #fde68a; color: #92400e; border-radius: 10px; padding: 10px 14px; font-size: 13px; margin-bottom: 16px; display: flex; align-items: center; gap: 8px; }
+    .locknote.danger { background: #fef2f2; border-color: #fecaca; color: #991b1b; }
     .system-panel { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 20px; margin-bottom: 16px; text-align: center; overflow-x: auto; border: 1px solid #ede9fe; }
     .system-panel .sp-kicker { font-size: 12px; text-transform: uppercase; letter-spacing: .5px; color: var(--muted); margin-bottom: 6px; }
     .system-panel .eq { font-size: 15px; }
     .instructions { background: #f7f7fd; border-left: 4px solid var(--primary); border-radius: 10px; padding: 14px 16px; margin-bottom: 16px; font-size: 14px; line-height: 1.6; }
     .instructions b { color: var(--ink); }
 
-    /* vertical step cards */
     .vsteps { display: flex; flex-direction: column; gap: 14px; }
     .vstep { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid var(--border); overflow: hidden; }
     .vstep.active { border-color: var(--primary); box-shadow: 0 14px 34px rgba(79,70,229,.14); }
     .vstep.done { border-color: #bbf7d0; }
+    .vstep.revealed { border-color: #fca5a5; }
     .vstep.bad { border-color: #fecaca; }
-    .vstep-head { display: flex; align-items: center; gap: 12px; padding: 13px 16px; }
+    .vstep-head { display: flex; align-items: center; gap: 12px; padding: 13px 16px; flex-wrap: wrap; }
     .vstep.done .vstep-head { background: #f0fdf4; }
+    .vstep.revealed .vstep-head { background: #fef2f2; }
     .vstep.active .vstep-head { background: #eef2ff; }
     .vstep-badge { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; font-weight: 800; font-size: 14px; background: #eef1f8; color: var(--muted); flex-shrink: 0; }
     .vstep.active .vstep-badge { background: linear-gradient(135deg, var(--primary), var(--primary-2)); color: #fff; }
     .vstep.done .vstep-badge { background: var(--success); color: #fff; }
+    .vstep.revealed .vstep-badge { background: var(--danger); color: #fff; }
     .vstep.bad .vstep-badge { background: var(--danger); color: #fff; }
     .vstep-title { flex: 1; font-size: 14px; font-weight: 700; }
     .vstep-status { font-size: 12px; font-weight: 700; }
     .vstep-status.ok { color: var(--success); }
     .vstep-status.wrong { color: var(--danger); }
+    .vstep-status.rev { color: var(--danger); }
+    .attempt-badge { font-size: 11px; font-weight: 800; background: #f1f5ff; color: var(--primary); padding: 3px 9px; border-radius: 999px; }
+    .attempt-badge.last { background: #fef2f2; color: var(--danger); }
     .vstep-body { padding: 4px 16px 16px; }
     .vstep-prompt { background: #f7f7fd; border-radius: 10px; padding: 12px 14px; margin: 8px 0 14px; font-size: 14px; line-height: 1.6; }
     .vstep-actions { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; }
+    .reveal-note { background: #fef2f2; border: 1px solid #fecaca; color: #991b1b; border-radius: 10px; padding: 10px 14px; margin: 8px 0 10px; font-size: 13px; }
 
     .problem-panel, .upload-panel { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 18px; margin-bottom: 16px; overflow-x: auto; }
     .problem-panel h3, .upload-panel h3 { font-size: 13px; margin-bottom: 12px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; }
+    .upload-panel.locked { opacity: .55; }
 
-    /* ---------- Matrices & inputs ---------- */
+    /* Matrices & inputs */
     table.matread, table.matgrid { border-collapse: collapse; margin: 6px auto; }
     table.matread td, table.matgrid td { padding: 2px; }
     .matread td { min-width: 52px; text-align: center; padding: 8px 10px; border: 1px solid var(--border); background: #fafbff; border-radius: 6px; font-variant-numeric: tabular-nums; }
@@ -194,12 +168,14 @@
     .cell.ok { border-color: var(--success); background: #dcfce7; }
     .cell.bad { border-color: var(--danger); background: #fee2e2; }
     .cell.sm { width: 54px; }
+    .cell.reveal { border-color: var(--danger); background: #fef2f2; color: var(--danger); font-weight: 700; }
     .fieldgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 12px; }
     .field { display: flex; flex-direction: column; gap: 4px; font-size: 13px; font-weight: 600; }
     .field input, .field select { padding: 9px 10px; border: 1px solid var(--border); border-radius: 8px; font-size: 14px; outline: none; }
     .field input:focus, .field select:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
     .field input.ok { border-color: var(--success); background: #dcfce7; }
     .field input.bad { border-color: var(--danger); background: #fee2e2; }
+    .field input.reveal { border-color: var(--danger); background: #fef2f2; color: var(--danger); font-weight: 700; }
     table.isetup { border-collapse: collapse; width: 100%; }
     .isetup th, .isetup td { border: 1px solid var(--border); padding: 6px 8px; text-align: center; font-size: 13px; }
     .isetup th { background: #f4f5fb; }
@@ -212,8 +188,8 @@
     .chip { display: inline-flex; align-items: center; gap: 8px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 6px 12px; border-radius: 999px; font-size: 13px; }
     .chip button { border: 0; background: none; color: var(--danger); font-size: 14px; }
 
-    /* ---------- Results ---------- */
-    .result-card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 36px 28px; width: 100%; max-width: 460px; text-align: center; }
+    /* Results */
+    .result-card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 36px 28px; width: 100%; max-width: 620px; text-align: center; }
     .result-card h1 { font-size: 22px; margin: 6px 0; }
     .msg { margin-top: 10px; font-size: 14px; color: var(--muted); }
     .result-actions { display: flex; gap: 10px; justify-content: center; margin: 20px 0 8px; flex-wrap: wrap; }
@@ -221,8 +197,18 @@
     .ring span { width: 60px; height: 60px; border-radius: 50%; background: #fff; display: grid; place-items: center; font-weight: 700; }
     .ring.big { width: 128px; height: 128px; margin: 0 auto 14px; }
     .ring.big span { width: 100px; height: 100px; font-size: 26px; }
+    .review-section { text-align: left; margin-top: 22px; }
+    .review-section h3 { font-size: 14px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin-bottom: 10px; }
+    .review-step { border: 1px solid var(--border); border-radius: 12px; margin-bottom: 10px; overflow: hidden; }
+    .review-step-head { display: flex; align-items: center; gap: 10px; padding: 10px 14px; background: #f7f7fd; font-size: 13px; font-weight: 700; }
+    .review-step-head .r-tag { margin-left: auto; font-size: 12px; }
+    .review-grid { display: grid; grid-template-columns: auto 1fr 1fr auto; gap: 8px; padding: 10px 14px; font-size: 13px; align-items: center; }
+    .review-grid .h { font-weight: 800; color: var(--muted); font-size: 11px; text-transform: uppercase; }
+    .r-correct { color: var(--success); font-weight: 700; }
+    .r-wrong { color: var(--danger); font-weight: 700; }
+    .r-neutral { color: var(--muted); }
 
-    /* ---------- Admin ---------- */
+    /* Admin */
     .stat-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 12px; margin-bottom: 18px; }
     .stat-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
     .stat-card .s-num { font-size: 26px; font-weight: 800; }
@@ -244,7 +230,6 @@
     .emailline { margin-top: 6px; font-size: 13px; }
     .emailline b { color: var(--ink); }
 
-    /* Add-activity builder */
     .builder { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
     .builder .b-panel { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; }
     .b-panel h4 { font-size: 13px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); margin-bottom: 12px; }
@@ -255,8 +240,8 @@
     .b-ok { color: var(--success); font-size: 12px; font-weight: 700; }
     .b-err { color: var(--danger); font-size: 12px; font-weight: 700; }
     .jsonpre { background: #0f1424; color: #c9d4f5; border-radius: 10px; padding: 12px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre; }
+    .aiprompt { background: #0f1424; color: #c9d4f5; border-radius: 10px; padding: 12px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre-wrap; line-height: 1.5; max-height: 360px; overflow-y: auto; }
 
-    /* ---------- Overlay & toast ---------- */
     #loading { position: fixed; inset: 0; background: rgba(255,255,255,.6); backdrop-filter: blur(2px); display: none; place-items: center; z-index: 50; }
     #loading.show { display: grid; }
     .spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #e5e7eb; border-top-color: var(--primary); animation: spin .8s linear infinite; }
@@ -279,8 +264,7 @@
   <div id="toast"></div>
 
   <script>
-    // Outside Google Apps Script (i.e. on Vercel + Supabase), load the API
-    // client shim so `google.script.run` keeps working against /api routes.
+    // Outside Google Apps Script (i.e. on Vercel + Supabase), load the API shim.
     if (!window.google || !window.google.script) {
       document.write('<script src="lib/client.js"><\/script>');
     }
@@ -288,26 +272,35 @@
 
   <script>
     /* ================================================================
-       Numerical Solutions Laboratory — LMS front-end
+       Numerical Solutions Laboratory — LMS front-end (v3 rules)
        ================================================================ */
 
-    // ---------- State ----------
     const S = {
       view: 'login',
       email: '',
-      loginMode: 'student',
+      loginMode: 'student',      // 'student' | 'staff'
+      isAdmin: false,
+      staff: null,               // {username, name, data}
       pendingRegId: '',
-      student: null,          // {id, firstName, lastName, fullName, activities, progress, ...}
-      activity: null,         // {slug, title, kind, definition, ...}
-      problem: null,          // {matrixA, vectorB, targetN}
-      currentStep: 1,         // key of the step currently being worked on
-      answers: {},            // answers[key] = { inputKey: value }
-      stepStatus: {},         // stepStatus[key] = 'correct' | 'wrong'
-      feedback: {},           // feedback[key] = { inputKey: true/false }
+      student: null,
+      activity: null,
+      problem: null,
+      currentStep: 1,
+      answers: {},
+      stepStatus: {},            // step -> 'correct' | 'revealed' | 'wrong'
+      stepAttempts: {},          // step -> {attempts, status, grade}
+      feedback: {},
+      revealed: {},              // step -> correctValues map
+      attemptLimit: 3,
       lastResult: null,
       pendingFile: null,
       sideOpen: false,
-      _adminPin: '',
+      deadline: null,
+      timeLimitMinutes: 20,
+      timerExpired: false,
+      timerInterval: null,
+      _adminUser: '',
+      _adminPass: '',
       _adminData: null,
       _adminTab: 'overview',
     };
@@ -320,7 +313,7 @@
       seidel: { icon: '⇄', color: '#16a34a' },
     };
 
-    // ---------- Small helpers ----------
+    // ---------- Helpers ----------
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     const fmt = (n) => { const v = Number(n); return isFinite(v) ? String(v) : '–'; };
     const initials = (st) => esc(((st.firstName||'?')[0] || '') + ((st.lastName||'?')[0] || '')).toUpperCase();
@@ -340,12 +333,21 @@
       const t = document.getElementById('toast');
       t.textContent = msg; t.classList.add('show');
       clearTimeout(t._timer);
-      t._timer = setTimeout(() => t.classList.remove('show'), 3200);
+      t._timer = setTimeout(() => t.classList.remove('show'), 3400);
     }
     function typeset() {
       if (window.MathJax && MathJax.typesetPromise) {
         try { MathJax.typesetPromise(); } catch (e) {}
       }
+    }
+    function copyText(txt) {
+      try {
+        if (navigator.clipboard) { navigator.clipboard.writeText(txt); toast('Copied to clipboard.'); return; }
+      } catch (e) {}
+      const ta = document.createElement('textarea');
+      ta.value = txt; document.body.appendChild(ta); ta.select();
+      try { document.execCommand('copy'); toast('Copied to clipboard.'); } catch (e) { toast('Could not copy.'); }
+      document.body.removeChild(ta);
     }
 
     // ---------- Sidebar (autohide) ----------
@@ -367,46 +369,83 @@
     function setView(v) {
       S.view = v;
       switch (v) {
-        case 'login':     renderLogin(); break;
-        case 'register':  renderRegister(); break;
-        case 'pending':   renderPending(); break;
-        case 'home':      renderHome(); break;
-        case 'activity':  renderActivity(); break;
-        case 'results':   renderResults(); break;
-        case 'adminLogin': renderAdminLogin(); break;
-        case 'admin':     renderAdmin(); break;
+        case 'login': renderLogin(); break;
+        case 'register': renderRegister(); break;
+        case 'pending': renderPending(); break;
+        case 'home': renderHome(); break;
+        case 'activity': renderActivity(); break;
+        case 'results': renderResults(); break;
+        case 'admin': renderAdmin(); break;
       }
       typeset();
       window.scrollTo(0, 0);
     }
 
-    // ---------- Shell (sidebar + topbar) ----------
+    // A module attempt locks the whole app until it is submitted.
+    function inLockedModule() {
+      return S.view === 'activity';
+    }
+    function go(view) {
+      if (inLockedModule() && view !== 'activity') { toast('Finish your current module first.'); return; }
+      toggleSide(false);
+      setView(view);
+    }
+    function openActivity(slug) {
+      if (inLockedModule()) { toast('Finish your current module first.'); return; }
+      toggleSide(false);
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(act => {
+          setLoading(false);
+          if (!act || !act.success || !act.activity) { toast('Could not load activity.'); return; }
+          S.activity = act.activity;
+          S.definition = act.activity.definition || { steps: [] };
+          const cfg = (S.definition.config) || {};
+          S.attemptLimit = Number(cfg.attemptLimit) || 3;
+          startAttempt(slug);
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .getActivityDefinition(slug);
+    }
+
+    // ---------- Shell ----------
     function shell(mainHTML, opts) {
       opts = opts || {};
       const st = S.student;
-      const activities = (st && st.activities) || [];
-      const activeSlug = opts.activeSlug || '';
-      const isAdminView = opts.admin;
-      const navItems = activities.map(a => {
-        const prog = (st && st.progress && st.progress[a.slug]) || {};
-        let dot = '';
-        if (prog.status === 'Finished') dot = '<span class="n-dot done">●</span>';
-        else if (prog.status === 'In Progress') dot = '<span class="n-dot work">◐</span>';
-        return `<button class="nav-item ${a.slug === activeSlug ? 'active' : ''}" onclick="openActivity('${a.slug}')">
-          <span class="n-ico">${esc(actIcon(a))}</span>${esc(a.title)}${dot}</button>`;
-      }).join('');
+      let navItems = '';
+      if (S.isAdmin) {
+        navItems = `
+          <button class="nav-item ${opts.overview ? 'active' : ''}" onclick="go('admin')"><span class="n-ico">📊</span>Overview</button>
+          <div class="nav-label">Manage</div>
+          <button class="nav-item ${opts.activities ? 'active' : ''}" onclick="setAdminTab('activities')"><span class="n-ico">🧩</span>Activities</button>
+          <div class="nav-spacer"></div>
+          <button class="nav-item nav-logout" onclick="logout()"><span class="n-ico">⎋</span>Log out</button>`;
+      } else {
+        const activities = (st && st.activities) || [];
+        const items = activities.map(a => {
+          const prog = (st && st.progress && st.progress[a.slug]) || {};
+          let dot = '';
+          if (prog.status === 'Finished') dot = '<span class="n-dot done">●</span>';
+          else if (prog.status === 'In Progress') dot = '<span class="n-dot work">◐</span>';
+          return `<button class="nav-item ${a.slug === (opts.activeSlug || '') ? 'active' : ''}" onclick="openActivity('${a.slug}')">
+            <span class="n-ico">${esc(actIcon(a))}</span>${esc(a.title)}${dot}</button>`;
+        }).join('');
+        navItems = `
+          <button class="nav-item ${opts.home ? 'active' : ''}" onclick="go('home')"><span class="n-ico">🏠</span>Home</button>
+          <div class="nav-label">Activities</div>
+          ${items || '<div class="nav-label">No activities yet</div>'}
+          <div class="nav-spacer"></div>
+          <button class="nav-item nav-logout" onclick="logout()"><span class="n-ico">⎋</span>Log out</button>`;
+      }
+      const who = S.isAdmin ? (S.staff ? S.staff.name : 'Instructor') : (st ? st.firstName + ' ' + st.lastName : '');
+      const whoId = S.isAdmin ? 'admin' : (st ? st.id : '');
       return `
         <div class="side-grip" onmouseenter="if(!S.sideOpen)toggleSide(true)"></div>
         <div id="scrim" class="scrim" onclick="toggleSide(false)"></div>
         <aside class="side" id="side" onmouseleave="toggleSide(false)">
           <div class="side-brand"><span class="logo">∑</span> Numerical <b style="color:#fff">Lab</b></div>
-          <div class="side-user">${st ? '<b>' + esc(st.firstName + ' ' + st.lastName) + '</b>' + esc(st.id || '') : ''}</div>
-          <button class="nav-item ${opts.home ? 'active' : ''}" onclick="go('home')"><span class="n-ico">🏠</span>Home</button>
-          <div class="nav-label">Activities</div>
-          ${navItems || '<div class="nav-label">No activities yet</div>'}
-          <button class="nav-item ${isAdminView ? 'active' : ''}" onclick="go('admin')"><span class="n-ico">🎓</span>Instructor</button>
-          <div class="nav-spacer"></div>
-          <button class="nav-item nav-logout" onclick="logout()"><span class="n-ico">⎋</span>Log out</button>
+          <div class="side-user"><b>${esc(who)}</b>${esc(whoId)}</div>
+          ${navItems}
         </aside>
         <header class="topbar">
           <button id="sideToggle" class="iconbtn" onclick="toggleSide()" aria-label="Menu">☰</button>
@@ -416,39 +455,47 @@
         </header>
         <main class="lms-main">${mainHTML}</main>`;
     }
-
-    function go(view) {
-      toggleSide(false);
-      setView(view);
-    }
     function backHome() { go('home'); }
 
     // ---------- Auth ----------
     function renderLogin() {
+      const staff = S.loginMode === 'staff';
       document.getElementById('app').innerHTML = `
         <div class="auth-wrap">
           <div class="auth-card">
-            <div class="auth-logo">∑</div>
-            <h1>Numerical Solutions Laboratory</h1>
-            <p class="muted">An interactive LMS for solving systems of linear equations, step by step.</p>
-            <p class="emailline muted">Signed in as: <b>${esc(S.email) || '…'}</b></p>
-            <form onsubmit="event.preventDefault(); tryLogin();">
-              <label>Student ID Number</label>
-              <input id="loginId" placeholder="01-2526-123456" autocomplete="off">
-              <label>Password</label>
-              <input id="loginPwd" type="password" placeholder="••••••" autocomplete="off">
-              <button class="btn primary block" type="submit" style="margin-top:12px">Continue</button>
+            <div class="auth-logo">${staff ? '🎓' : '∑'}</div>
+            <h1>${staff ? 'Staff access' : 'Numerical Solutions Laboratory'}</h1>
+            <p class="muted">${staff ? 'Sign in with your instructor credentials.' : 'An interactive LMS for solving systems of linear equations, step by step.'}</p>
+            ${staff ? '' : '<p class="emailline muted">Signed in as: <b>' + esc(S.email) + '</b></p>'}
+            <form onsubmit="event.preventDefault(); ${staff ? 'staffLogin()' : 'tryLogin()'}">
+              ${staff ? `
+                <label>Username</label>
+                <input id="staffUser" autocomplete="username" placeholder="adminjhundel">
+                <label>Password</label>
+                <input id="staffPwd" type="password" autocomplete="current-password" placeholder="••••••">
+              ` : `
+                <label>Student ID Number</label>
+                <input id="loginId" placeholder="01-2526-123456" autocomplete="off">
+                <label>Password</label>
+                <input id="loginPwd" type="password" placeholder="••••••" autocomplete="off">
+              `}
+              <button class="btn primary block" type="submit" style="margin-top:12px">${staff ? 'Sign in' : 'Continue'}</button>
             </form>
-            <div><button class="linklike" onclick="setView('register')">New student? Register</button></div>
-            <button class="stafflink" onclick="setView('adminLogin')">Staff access</button>
+            ${staff
+              ? '<div><button class="linklike" onclick="S.loginMode=\'student\'; renderLogin();">← Back to student login</button></div>'
+              : '<div><button class="linklike" onclick="setView(\'register\')">New student? Register</button></div><button class="stafflink" onclick="S.loginMode=\'staff\'; renderLogin();">Staff access</button>'}
           </div>
         </div>`;
-      const id = document.getElementById('loginId');
-      if (id) {
-        let saved = null;
-        try { saved = localStorage.getItem('numsol_id'); } catch (e) {}
-        if (saved) id.value = saved;
-        setTimeout(() => id.focus(), 60);
+      if (staff) {
+        setTimeout(() => { const u = document.getElementById('staffUser'); if (u) u.focus(); }, 60);
+      } else {
+        const id = document.getElementById('loginId');
+        if (id) {
+          let saved = null;
+          try { saved = localStorage.getItem('numsol_id'); } catch (e) {}
+          if (saved) id.value = saved;
+          setTimeout(() => id.focus(), 60);
+        }
       }
       typeset();
     }
@@ -504,6 +551,29 @@
       doLogin(id, pwd);
     }
 
+    function staffLogin() {
+      const u = document.getElementById('staffUser').value.trim();
+      const p = document.getElementById('staffPwd').value;
+      if (!u || !p) return toast('Enter your username and password.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success) {
+            S.isAdmin = true;
+            S.staff = { username: u, name: res.adminName || u, data: res.data };
+            S._adminData = res.data || null;
+            S._adminUser = u; S._adminPass = p;
+            setView('admin');
+            toast('Welcome, ' + (res.adminName || u) + '!');
+          } else {
+            toast((res && res.message) || 'Invalid username or password.');
+          }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .adminLogin(u, p);
+    }
+
     function doLogin(id, password) {
       setLoading(true);
       google.script.run
@@ -547,13 +617,16 @@
     }
 
     function logout() {
+      stopTimer();
       try { localStorage.removeItem('numsol_id'); } catch (e) {}
-      S.student = null; S.activity = null; S.problem = null; S.answers = {}; S.stepStatus = {}; S.feedback = {};
-      S.pendingFile = null; S.lastResult = null; S._adminData = null; S._adminPin = '';
+      S.student = null; S.activity = null; S.problem = null; S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.revealed = {}; S.stepAttempts = {};
+      S.pendingFile = null; S.lastResult = null; S.review = null; S.timerExpired = false; S.deadline = null;
+      S.isAdmin = false; S.staff = null; S._adminData = null; S._adminUser = ''; S._adminPass = '';
+      S.loginMode = 'student';
       setView('login');
     }
 
-    // ---------- Home (dashboard) ----------
+    // ---------- Home ----------
     function renderHome() {
       const st = S.student;
       if (!st) return setView('login');
@@ -570,14 +643,14 @@
         const score = prog.score;
         let pill, btn, btnCls, sub;
         if (isInProgress) { pill = '<span class="pill warn">In Progress</span>'; btn = 'Resume'; btnCls = 'primary'; sub = 'In progress — resume to continue'; }
-        else if (isDone) { pill = '<span class="pill ok">Finished · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Review'; btnCls = 'ghost'; sub = a.description || 'Completed'; }
+        else if (isDone) { pill = '<span class="pill ok">Finished · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Review'; btnCls = 'ghost'; sub = a.description || 'Completed — review your answers'; }
         else { pill = '<span class="pill ' + (a.kind === 'quiz' ? 'qz' : 'muted') + '">' + (a.kind === 'quiz' ? 'Quiz' : 'Pending') + '</span>'; btn = 'Start'; btnCls = 'primary'; sub = a.description || 'Not started'; }
         return `
           <div class="module-card" style="--mc:${actColor(a)}">
             <div class="mc-icon">${esc(actIcon(a))}</div>
             <div class="mc-body"><h4>${esc(a.title)}</h4><p>${esc(sub)}</p></div>
             ${pill}
-            <button class="btn ${btnCls}" onclick="openActivity('${a.slug}')">${btn}</button>
+            <button class="btn ${btnCls}" onclick="${isDone ? 'openFinished(\'' + a.slug + '\')' : 'openActivity(\'' + a.slug + '\')'}">${btn}</button>
           </div>`;
       }).join('');
 
@@ -594,7 +667,7 @@
           '<div class="modules">' + inProg.map(a => {
             return `<div class="module-card" style="--mc:${actColor(a)}">
               <div class="mc-icon">${esc(actIcon(a))}</div>
-              <div class="mc-body"><h4>${esc(a.title)}</h4><p>In progress</p></div>
+              <div class="mc-body"><h4>${esc(a.title)}</h4><p>In progress — must finish before starting another</p></div>
               <span class="pill warn">In Progress</span>
               <button class="btn primary" onclick="openActivity('${a.slug}')">Resume</button></div>`;
           }).join('') + '</div>' : ''}
@@ -618,22 +691,43 @@
         .getActivities(S.student.id);
     }
 
-    // ---------- Open an activity ----------
-    function openActivity(slug) {
-      toggleSide(false);
-      setLoading(true);
-      google.script.run
-        .withSuccessHandler(act => {
-          setLoading(false);
-          if (!act || !act.success || !act.activity) { toast('Could not load activity.'); return; }
-          S.activity = act.activity;
-          S.definition = act.activity.definition || { steps: [] };
-          startAttempt(slug);
-        })
-        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .getActivityDefinition(slug);
+    // ---------- Timer ----------
+    function stopTimer() {
+      if (S.timerInterval) { clearInterval(S.timerInterval); S.timerInterval = null; }
+    }
+    function startTimer() {
+      stopTimer();
+      if (!S.deadline) return;
+      S.timerInterval = setInterval(updateTimer, 1000);
+      updateTimer();
+    }
+    function remainingMs() {
+      if (!S.deadline) return 0;
+      return Math.max(0, new Date(S.deadline).getTime() - Date.now());
+    }
+    function updateTimer() {
+      const box = document.getElementById('timerBox');
+      const ms = remainingMs();
+      if (ms <= 0) {
+        if (box) box.textContent = '⏱ 00:00';
+        if (!S.timerExpired) {
+          S.timerExpired = true;
+          stopTimer();
+          if (S.view === 'activity') renderActivity();
+          toast('Time is up — uncompleted steps scored 0. Upload and submit your solution.');
+        }
+        return;
+      }
+      if (box) {
+        const totalSec = Math.ceil(ms / 1000);
+        const mm = String(Math.floor(totalSec / 60)).padStart(2, '0');
+        const ss = String(totalSec % 60).padStart(2, '0');
+        box.textContent = '⏱ ' + mm + ':' + ss;
+        box.classList.toggle('urgent', totalSec <= 60);
+      }
     }
 
+    // ---------- Start / open activity ----------
     function startAttempt(slug) {
       setLoading(true);
       google.script.run
@@ -641,12 +735,18 @@
           setLoading(false);
           if (res.success && res.status === 'in-progress') {
             S.problem = { matrixA: res.matrixA, vectorB: res.vectorB, targetN: res.targetN };
-            S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.pendingFile = null;
+            S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.revealed = {}; S.stepAttempts = {};
+            S.deadline = res.deadline || null;
+            S.timeLimitMinutes = res.timeLimitMinutes || 20;
+            S.timerExpired = false;
+            (res.stepAttempts || {}).forEach ? null : null;
+            const sa = res.stepAttempts || {};
+            Object.keys(sa).forEach(k => { S.stepAttempts[k] = sa[k]; S.stepStatus[k] = sa[k].status; });
             S.currentStep = firstIncompleteStep();
+            startTimer();
             setView('activity');
           } else if (res.success && res.status === 'finished') {
-            S.lastResult = { method: slug, score: res.score, breakdown: [], fileUrl: '', alreadyDone: true };
-            setView('results');
+            openFinished(slug);
           } else {
             toast((res && res.message) || 'Could not start the activity.');
           }
@@ -655,10 +755,37 @@
         .startModule(S.student.id, slug);
     }
 
+    // Review a finished activity (shows correct answers vs the student's).
+    function openFinished(slug) {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success) {
+            S.lastResult = {
+              method: slug,
+              score: res.score,
+              correctCount: res.correctCount,
+              total: res.total,
+              breakdown: res.breakdown || [],
+              review: res.review || [],
+              fileUrl: res.fileUrl || '',
+              alreadyDone: true,
+            };
+            setView('results');
+          } else {
+            toast((res && res.message) || 'Could not load the result.');
+          }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .getActivityResult(S.student.id, slug);
+    }
+
     function firstIncompleteStep() {
       const steps = (S.definition && S.definition.steps) || [];
       for (const s of steps) {
-        if (S.stepStatus[s.key] !== 'correct') return Number(s.key);
+        const st = S.stepStatus[s.key];
+        if (st !== 'correct' && st !== 'revealed') return Number(s.key);
       }
       return steps.length ? Number(steps[steps.length - 1].key) : 1;
     }
@@ -670,7 +797,6 @@
       const rows = A.map((row, i) => row.map(fmt).join(' & ') + ' & ' + fmt(B[i])).join(' \\\\ ');
       return `\\[\\left(\\begin{array}{cccc|c}${rows}\\end{array}\\right)\\]`;
     }
-
     function matrixDisplay(A, B) {
       let h = '<table class="matread"><tbody>';
       for (let r = 0; r < A.length; r++) {
@@ -681,54 +807,66 @@
       }
       return h + '</tbody></table>';
     }
-
-    function matrixInputGrid(ans) {
+    function matrixInputGrid(ans, reveal) {
       let h = '<table class="matgrid"><tbody>';
       for (let r = 0; r < 4; r++) {
         h += '<tr>';
         for (let c = 0; c < 4; c++) {
           const k = 'r' + r + 'c' + c;
-          h += '<td><input class="cell" data-key="' + k + '" value="' + esc((ans && ans[k]) || '') + '" inputmode="decimal" aria-label="Row ' + (r + 1) + ' Col ' + (c + 1) + '"></td>';
+          const val = reveal ? esc(reveal[k] ?? '') : esc((ans && ans[k]) || '');
+          h += '<td><input class="cell' + (reveal ? ' reveal' : '') + '" data-key="' + k + '" value="' + val + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal" aria-label="Row ' + (r + 1) + ' Col ' + (c + 1) + '"></td>';
         }
         const kb = 'r' + r + 'B';
-        h += '<td class="sep"><input class="cell" data-key="' + kb + '" value="' + esc((ans && ans[kb]) || '') + '" inputmode="decimal" aria-label="Row ' + (r + 1) + ' constant"></td>';
+        const vb = reveal ? esc(reveal[kb] ?? '') : esc((ans && ans[kb]) || '');
+        h += '<td class="sep"><input class="cell' + (reveal ? ' reveal' : '') + '" data-key="' + kb + '" value="' + vb + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal" aria-label="Row ' + (r + 1) + ' constant"></td>';
         h += '</tr>';
       }
       return h + '</tbody></table>';
     }
-
-    function iterativeSetupGrid(ans) {
+    function iterativeSetupGrid(ans, reveal) {
       let h = '<table class="isetup"><thead><tr><th>Variable</th><th>Constant \\(C\\)</th><th>Divisor \\(a_{ii}\\)</th><th>Other coefficients \\(a_{ij}\\)</th></tr></thead><tbody>';
       for (let r = 0; r < 4; r++) {
         const off = [];
         for (let j = 0; j < 4; j++) if (j !== r) off.push(j);
+        const val = (k) => reveal ? esc(reveal[k] ?? '') : esc((ans && ans[k]) || '');
         h += '<tr><td class="v">\\(x_' + (r + 1) + '\\)</td>';
-        h += '<td><input class="cell" data-key="eq_r' + r + '_C" value="' + esc((ans && ans['eq_r' + r + '_C']) || '') + '" inputmode="decimal"></td>';
-        h += '<td><input class="cell" data-key="eq_r' + r + '_div" value="' + esc((ans && ans['eq_r' + r + '_div']) || '') + '" inputmode="decimal"></td>';
+        h += '<td><input class="cell' + (reveal ? ' reveal' : '') + '" data-key="eq_r' + r + '_C" value="' + val('eq_r' + r + '_C') + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal"></td>';
+        h += '<td><input class="cell' + (reveal ? ' reveal' : '') + '" data-key="eq_r' + r + '_div" value="' + val('eq_r' + r + '_div') + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal"></td>';
         h += '<td class="coefs">';
         off.forEach(j => {
-          h += '<span class="coef"><input class="cell sm" data-key="eq_r' + r + '_x' + j + '" value="' + esc((ans && ans['eq_r' + r + '_x' + j]) || '') + '" inputmode="decimal"><small>\\(x_' + (j + 1) + '\\)</small></span>';
+          h += '<span class="coef"><input class="cell sm' + (reveal ? ' reveal' : '') + '" data-key="eq_r' + r + '_x' + j + '" value="' + val('eq_r' + r + '_x' + j) + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal"><small>\\(x_' + (j + 1) + '\\)</small></span>';
         });
         h += '</td></tr>';
       }
       return h + '</tbody></table>';
     }
-
-    function inputControl(input, ans) {
-      const val = esc((ans && ans[input.key]) || '');
+    function inputControl(input, ans, reveal) {
+      const val = reveal ? esc(reveal[input.key] ?? '') : esc((ans && ans[input.key]) || '');
       if (input.type === 'choice') {
+        if (reveal) {
+          const opts = (input.options || []).map(o => `<option value="${esc(o)}" ${o === reveal[input.key] ? 'selected' : ''}>${esc(o)}</option>`).join('');
+          return `<select data-key="${input.key}" disabled><option value="">— select —</option>${opts}</select>`;
+        }
         const opts = (input.options || []).map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('');
         return `<select data-key="${input.key}" data-choice="1"><option value="">— select —</option>${opts}</select>`;
       }
-      return `<input data-key="${input.key}" value="${val}" inputmode="decimal">`;
+      return `<input data-key="${input.key}" value="${val}" ${reveal ? 'readonly class="reveal"' : ''} inputmode="decimal">`;
+    }
+    function stepBodyHTML(step, revealed) {
+      const ans = S.answers[step.key] || {};
+      const reveal = revealed || (S.revealed[step.key] ? S.revealed[step.key] : null);
+      if (step.matrix) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + matrixInputGrid(ans, reveal);
+      if (step.setup) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + iterativeSetupGrid(ans, reveal);
+      const fields = (step.inputs || []).map(inp => `<label class="field"><span>${inp.label || inp.key}</span>${inputControl(inp, ans, reveal)}</label>`).join('');
+      return '<div class="vstep-prompt">' + (step.prompt || '') + '</div><div class="fieldgrid">' + fields + '</div>';
     }
 
-    function stepBodyHTML(step) {
-      const ans = S.answers[step.key] || {};
-      if (step.matrix) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + matrixInputGrid(ans);
-      if (step.setup) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + iterativeSetupGrid(ans);
-      const fields = (step.inputs || []).map(inp => `<label class="field"><span>${inp.label || inp.key}</span>${inputControl(inp, ans)}</label>`).join('');
-      return '<div class="vstep-prompt">' + (step.prompt || '') + '</div><div class="fieldgrid">' + fields + '</div>';
+    function allStepsDone() {
+      const steps = (S.definition && S.definition.steps) || [];
+      return steps.length > 0 && steps.every(s => { const st = S.stepStatus[s.key]; return st === 'correct' || st === 'revealed'; });
+    }
+    function canSubmit() {
+      return S.timerExpired || allStepsDone();
     }
 
     function renderActivity() {
@@ -737,37 +875,49 @@
       const steps = (def.steps || []).slice().sort((a, b) => Number(a.key) - Number(b.key));
       const isLinear = (activity.kind || 'linear-system') === 'linear-system';
       const total = steps.length;
-
       const currentKey = Number(S.currentStep);
-      const revealed = steps.filter(s => Number(s.key) <= currentKey);
-      const allDone = steps.length > 0 && steps.every(s => S.stepStatus[s.key] === 'correct');
+      const revealedCount = Math.max(currentKey, (steps.length ? Number(steps[steps.length - 1].key) : 1));
+      const revealedSteps = steps.filter(s => Number(s.key) <= revealedCount);
 
-      const stepCards = revealed.map(s => {
+      const stepCards = revealedSteps.map(s => {
         const st = S.stepStatus[s.key];
-        const isActive = Number(s.key) === currentKey;
+        const att = S.stepAttempts[s.key] || { attempts: 0, status: 'not-started', grade: 0 };
+        const isActive = Number(s.key) === currentKey && !S.timerExpired && !S.revealed[s.key];
         const done = st === 'correct';
+        const rev = st === 'revealed';
         const bad = st === 'wrong';
         let badgeCls = '';
         if (isActive) badgeCls = 'active';
         else if (done) badgeCls = 'done';
+        else if (rev) badgeCls = 'revealed';
         else if (bad) badgeCls = 'bad';
         let statusHTML = '';
-        if (done) statusHTML = '<span class="vstep-status ok">✓ Complete</span>';
-        else if (bad) statusHTML = '<span class="vstep-status wrong">✗ Check your answers</span>';
+        if (done) statusHTML = '<span class="vstep-status ok">✓ ' + att.grade + '%</span>';
+        else if (rev) statusHTML = '<span class="vstep-status rev">0% · revealed</span>';
+        else if (bad) statusHTML = '<span class="vstep-status wrong">✗ try again</span>';
         else if (isActive) statusHTML = '<span class="vstep-status">Current step</span>';
 
-        const body = isActive
-          ? `<div class="vstep-body">
-               ${stepBodyHTML(s)}
-               <div class="vstep-actions">
-                 <button class="btn primary" onclick="checkStep(${s.key})">Check Step</button>
-               </div>
-             </div>`
-          : '';
+        let body = '';
+        if (isActive) {
+          const attemptLeft = S.attemptLimit - (att.attempts || 0);
+          const ab = '<span class="attempt-badge ' + (attemptLeft <= 1 ? 'last' : '') + '">Attempt ' + ((att.attempts || 0) + 1) + ' of ' + S.attemptLimit + '</span>';
+          body = `<div class="vstep-body">
+            ${stepBodyHTML(s)}
+            <div class="vstep-actions">
+              ${ab}
+              <button class="btn primary" onclick="checkStep(${s.key})">Check Step</button>
+            </div>
+          </div>`;
+        } else if (rev && S.revealed[s.key]) {
+          body = `<div class="vstep-body">
+            <div class="reveal-note">🔍 3 attempts used — correct answer shown below (0 points). The next step is unlocked.</div>
+            ${stepBodyHTML(s)}
+          </div>`;
+        }
 
-        return `<div class="vstep ${bad ? 'bad' : ''} ${isActive ? 'active' : ''} ${done ? 'done' : ''}">
-          <div class="vstep-head" ${done ? 'onclick="editStep(' + s.key + ')"' : ''}>
-            <span class="vstep-badge">${done ? '✓' : s.key}</span>
+        return `<div class="vstep ${rev ? 'revealed' : ''} ${bad ? 'bad' : ''} ${isActive ? 'active' : ''} ${done ? 'done' : ''}">
+          <div class="vstep-head">
+            <span class="vstep-badge">${done ? '✓' : (rev ? '✗' : s.key)}</span>
             <span class="vstep-title">Step ${s.key} — ${s.title || ''}</span>
             ${statusHTML}
           </div>
@@ -775,18 +925,42 @@
         </div>`;
       }).join('');
 
-      const remaining = steps.length - revealed.length;
-      const nextHint = remaining > 0
-        ? `<div class="vstep" style="border-style:dashed;box-shadow:none;text-align:center;padding:18px;color:var(--muted);font-size:13px">⬇ Complete step ${currentKey} to reveal step ${currentKey + 1} of ${total} (${remaining} more)</div>`
-        : (allDone ? `<div class="vstep done" style="text-align:center;padding:18px;color:var(--success);font-weight:700">🎉 All ${total} steps complete — press Submit to record your score.</div>` : '');
+      const remaining = steps.length - revealedSteps.length;
+      let nextHint = '';
+      if (!S.timerExpired && remaining > 0) {
+        nextHint = `<div class="vstep" style="border-style:dashed;box-shadow:none;text-align:center;padding:18px;color:var(--muted);font-size:13px">⬇ Complete step ${currentKey} to reveal step ${currentKey + 1} of ${total} (${remaining} more)</div>`;
+      } else if (!S.timerExpired && allStepsDone()) {
+        nextHint = `<div class="vstep done" style="text-align:center;padding:18px;color:var(--success);font-weight:700">🎉 All ${total} steps complete — upload your solution (optional) and press Submit.</div>`;
+      } else if (S.timerExpired) {
+        nextHint = `<div class="vstep revealed" style="text-align:center;padding:18px;color:var(--danger);font-weight:700">⏱ Time is up — uncompleted steps scored 0. Upload your solution and press Submit.</div>`;
+      }
+
+      const lockNote = S.timerExpired
+        ? '<div class="locknote danger">⏱ Time is up — your answers are locked. Upload your solution and submit.</div>'
+        : '<div class="locknote">🔒 Attempt in progress — you cannot leave until you submit. Exiting or refreshing keeps this attempt locked.</div>';
+
+      const uploadVisible = canSubmit();
+      const uploadPanel = uploadVisible ? `
+        <section class="upload-panel">
+          <h3>Upload your solution <span class="muted">(PDF or images only)</span></h3>
+          <div class="filerow">
+            <input type="file" id="fileInput" accept=".pdf,image/*" onchange="onFileSelected(this)">
+            <div id="fileChip"></div>
+          </div>
+          <p class="muted" style="font-size:12px;margin-top:8px">PDF, PNG, JPG, GIF, WEBP — up to 10&nbsp;MB. Optional.</p>
+        </section>` : `
+        <section class="upload-panel locked">
+          <h3>Upload your solution <span class="muted">(PDF or images only)</span></h3>
+          <p class="muted" style="font-size:13px">🔒 The upload unlocks after you complete all steps (or the timer runs out).</p>
+        </section>`;
 
       const actions = `
-        <button class="btn ghost sm" onclick="backHome()">← All activities</button>
+        <span id="timerBox" class="timerbox">⏱ --:--</span>
         <button class="btn ghost sm" onclick="checkAll()">Check All</button>
         <button class="btn success sm" onclick="submitLab()">Submit</button>`;
 
       document.getElementById('app').innerHTML = shell(`
-        <div class="locknote">🔒 Attempt in progress — your problem is locked. Exiting or refreshing records your current score.</div>
+        ${lockNote}
         ${isLinear ? `
         <section class="system-panel">
           <div class="sp-kicker">Solve the following system of linear equations</div>
@@ -794,28 +968,12 @@
         </section>` : ''}
         ${def.instructions ? `<div class="instructions">${def.instructions}</div>` : ''}
         <div class="vsteps">${stepCards}${nextHint}</div>
-        <section class="upload-panel">
-          <h3>Solution file <span class="muted">(optional)</span></h3>
-          <div class="filerow">
-            <input type="file" id="fileInput" onchange="onFileSelected(this)">
-            <div id="fileChip"></div>
-          </div>
-          <p class="muted" style="font-size:12px;margin-top:8px">PDF, Word, Excel, images… up to 10&nbsp;MB.</p>
-        </section>
-        <div class="nav-row">
-          <button class="btn ghost" onclick="exitActivity()">Exit</button>
-          <button class="btn primary" onclick="checkAll()">Check All</button>
-          <button class="btn success" onclick="submitLab()">Submit</button>
-        </div>
+        ${uploadPanel}
       `, { title: '<span style="color:' + actColor(activity) + '">' + esc(actIcon(activity)) + '</span> ' + esc(activity.title), activeSlug: activity.slug, actions });
       updateUploadUI();
-      steps.forEach(s => { if (S.feedback[s.key]) applyFeedback(s.key, S.feedback[s.key]); });
+      updateTimer();
+      steps.forEach(s => { if (S.feedback[s.key] && S.stepStatus[s.key] === 'wrong') applyFeedback(s.key, S.feedback[s.key]); });
       typeset();
-    }
-
-    function editStep(key) {
-      S.currentStep = Number(key);
-      renderActivity();
     }
 
     // ---------- Validation ----------
@@ -833,48 +991,64 @@
       });
     }
 
+    function advanceAfterStep(step) {
+      const steps = (S.definition && S.definition.steps) || [];
+      const keys = steps.map(s => Number(s.key)).sort((a, b) => a - b);
+      const idx = keys.indexOf(Number(step));
+      S.currentStep = (idx >= 0 && idx < keys.length - 1) ? keys[idx + 1] : Number(step);
+    }
+
     function checkStep(stepKey) {
       const step = Number(stepKey);
+      if (S.timerExpired) return toast('Time is up — you can no longer check steps.');
       const answers = S.answers[step] || {};
       setLoading(true);
       google.script.run
         .withSuccessHandler(res => {
           setLoading(false);
+          if (res.expired) { S.timerExpired = true; stopTimer(); renderActivity(); toast('Time is up.'); return; }
+          S.stepAttempts[step] = { attempts: res.attemptsUsed, status: res.status, grade: res.grade };
+          S.stepStatus[step] = res.status;
           S.feedback[step] = res.cells || {};
-          S.stepStatus[step] = res.isCorrect ? 'correct' : 'wrong';
-          if (res.isCorrect) {
-            toast('✅ Step ' + step + ' correct!');
-            const steps = (S.definition && S.definition.steps) || [];
-            const keys = steps.map(s => Number(s.key)).sort((a, b) => a - b);
-            const idx = keys.indexOf(step);
-            S.currentStep = (idx >= 0 && idx < keys.length - 1) ? keys[idx + 1] : step;
+          if (res.revealed) {
+            S.revealed[step] = res.correctValues || {};
+            toast('❌ 3 attempts used — correct answers shown (0 points). Next step unlocked.');
+            advanceAfterStep(step);
+            renderActivity();
+          } else if (res.isCorrect) {
+            toast('✅ Step ' + step + ' correct! (+' + res.grade + '%)');
+            advanceAfterStep(step);
+            renderActivity();
           } else {
-            toast('❌ Not correct yet — check the highlighted inputs.');
+            toast('❌ Not correct yet — attempt ' + res.attemptsUsed + ' of ' + res.attemptLimit + '.');
             applyFeedback(step, S.feedback[step]);
+            renderActivity();
           }
-          renderActivity();
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
         .validateMethodStep(S.student.id, S.activity.slug, step, answers);
     }
 
     function checkAll() {
+      if (S.timerExpired) return toast('Time is up — you can no longer check steps.');
       setLoading(true);
       google.script.run
         .withSuccessHandler(res => {
           setLoading(false);
+          if (res.expired) { S.timerExpired = true; stopTimer(); renderActivity(); toast('Time is up.'); return; }
           for (const s in res.stepResults) {
             const r = res.stepResults[s];
-            S.feedback[s] = r.cells;
-            S.stepStatus[s] = r.isCorrect ? 'correct' : 'wrong';
+            S.stepAttempts[s] = { attempts: r.attemptsUsed, status: r.status, grade: r.grade };
+            S.stepStatus[s] = r.status;
+            S.feedback[s] = r.cells || {};
+            if (r.revealed && r.correctValues) S.revealed[s] = r.correctValues;
           }
           const steps = (S.definition && S.definition.steps) || [];
-          const firstIncomplete = steps.find(s => S.stepStatus[s.key] !== 'correct');
+          const firstIncomplete = steps.find(s => S.stepStatus[s.key] !== 'correct' && S.stepStatus[s.key] !== 'revealed');
           S.currentStep = firstIncomplete ? Number(firstIncomplete.key) : (steps.length ? Number(steps[steps.length - 1].key) : 1);
           renderActivity();
-          toast(res.correctCount === res.total
-            ? '🎉 All steps correct — you can submit!'
-            : 'Checked: ' + res.correctCount + ' of ' + res.total + ' steps correct.');
+          const doneCount = Object.values(S.stepStatus).filter(v => v === 'correct' || v === 'revealed').length;
+          toast('Checked: ' + doneCount + ' of ' + steps.length + ' steps resolved.');
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
         .validateAllSteps(S.student.id, S.activity.slug, S.answers);
@@ -883,17 +1057,24 @@
     document.addEventListener('input', (e) => {
       const el = e.target.closest('input[data-key], select[data-key]');
       if (!el || S.view !== 'activity') return;
+      if (el.readOnly || el.disabled) return;
       const stepKey = Number(S.currentStep);
       S.answers[stepKey] = S.answers[stepKey] || {};
       S.answers[stepKey][el.getAttribute('data-key')] = el.value;
       el.classList.remove('ok', 'bad');
-      if (S.stepStatus[stepKey]) { delete S.stepStatus[stepKey]; delete S.feedback[stepKey]; }
+      if (S.stepStatus[stepKey] === 'wrong') { delete S.stepStatus[stepKey]; delete S.feedback[stepKey]; delete S.stepAttempts[stepKey]; }
     });
 
     // ---------- Upload ----------
     function onFileSelected(input) {
       const file = input.files && input.files[0];
       if (!file) { S.pendingFile = null; updateUploadUI(); return; }
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      if (!['pdf','png','jpg','jpeg','gif','webp'].includes(ext)) {
+        toast('Only PDF or image files are allowed.');
+        input.value = '';
+        return;
+      }
       if (file.size > 10 * 1024 * 1024) { toast('File too large (max 10 MB).'); input.value = ''; return; }
       const reader = new FileReader();
       reader.onload = () => {
@@ -918,50 +1099,31 @@
     function clearFile() { S.pendingFile = null; updateUploadUI(); }
 
     // ---------- Submit ----------
-    function allStepsCorrect() {
-      const steps = (S.definition && S.definition.steps) || [];
-      return steps.length > 0 && steps.every(s => S.stepStatus[s.key] === 'correct');
-    }
     function submitLab() {
-      const m = S.activity.slug;
-      if (!confirm('Submit your work now? Your current answers will be scored and this attempt will be closed.')) return;
+      if (!canSubmit()) return toast('Complete all steps first (or wait for the timer).');
+      if (!confirm('Submit your work now? Your current score will be recorded and this attempt will be closed.')) return;
       setLoading(true);
       const f = S.pendingFile;
       google.script.run
         .withSuccessHandler(res => {
           setLoading(false);
           if (res && res.success) {
-            S.lastResult = { method: m, score: res.score, correctCount: res.correctCount, total: res.total, breakdown: res.breakdown || [], fileUrl: res.fileUrl };
-            markFinishedLocally(m, res.score);
+            stopTimer();
+            S.lastResult = { method: S.activity.slug, score: res.score, correctCount: res.correctCount, total: res.total, breakdown: res.breakdown || [], review: res.review || [], fileUrl: res.fileUrl, expired: res.expired };
+            markFinishedLocally(S.activity.slug, res.score);
             setView('results');
-          } else toast((res && res.message) || 'Submission failed.');
+          } else {
+            toast((res && res.message) || 'Submission failed.');
+          }
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .finalizeLab(S.student.id, m, S.answers, f ? f.data : null, f ? f.name : null, f ? f.mime : null);
-    }
-
-    function exitActivity() {
-      if (allStepsCorrect()) { toast('All steps are correct — just press Submit.'); return; }
-      if (!confirm('Exit now? Your current score will be recorded and this attempt will be closed.')) return;
-      setLoading(true);
-      google.script.run
-        .withSuccessHandler(res => {
-          setLoading(false);
-          if (res && res.success) {
-            S.lastResult = { method: S.activity.slug, score: res.score || 0, correctCount: res.correctCount || 0, total: res.total || 0, breakdown: res.breakdown || [], fileUrl: res.fileUrl || '', exited: true };
-            markFinishedLocally(S.activity.slug, res.score || 0);
-            setView('results');
-          } else toast((res && res.message) || 'Could not record your score.');
-        })
-        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .giveUpLab(S.student.id, S.activity.slug, S.answers);
+        .finalizeLab(S.student.id, S.activity.slug, S.answers, f ? f.data : null, f ? f.name : null, f ? f.mime : null);
     }
 
     window.addEventListener('beforeunload', (e) => {
-      if (S.view === 'activity' && S.activity && S.problem && !allStepsCorrect()) {
-        try { google.script.run.giveUpLab(S.student.id, S.activity.slug, S.answers); } catch (err) {}
+      if (S.view === 'activity') {
         e.preventDefault();
-        e.returnValue = '';
+        e.returnValue = 'You have an unfinished module. Your attempt stays locked until you submit.';
       }
     });
 
@@ -977,30 +1139,54 @@
       }
     }
 
-    // ---------- Results ----------
+    // ---------- Results + review ----------
     function renderResults() {
       const r = S.lastResult;
       if (!r) return go('home');
       const total = r.total || (r.breakdown && r.breakdown.length) || 0;
-      let correct = 0, pct = r.score || 0;
-      if (r.breakdown && r.breakdown.length) {
-        correct = r.breakdown.filter(b => b.isCorrect).length;
-        pct = Math.round(r.breakdown.reduce((a, b) => a + b.fraction, 0) / r.breakdown.length);
-      }
+      let pct = r.score || 0;
+      let correct = r.correctCount || 0;
+      if (!correct && r.breakdown && r.breakdown.length) correct = r.breakdown.filter(b => b.isCorrect).length;
       let msg;
-      if (r.alreadyDone) msg = 'This activity has already been submitted. Contact your instructor to retake it.';
-      else if (r.exited) msg = 'Your score has been recorded — this attempt is now closed.';
+      if (r.alreadyDone) msg = 'This activity has been submitted. Review your answers below.';
+      else if (r.expired) msg = 'Time ran out — uncompleted steps were scored 0.';
       else msg = pct === 100 ? 'Perfect score — excellent work!'
         : pct >= 75 ? 'Great job — almost there.'
-        : pct >= 50 ? 'Good effort — review the steps and try again.'
-        : 'Keep practicing — review the feedback on each step.';
+        : pct >= 50 ? 'Good effort — review the feedback on each step.'
+        : 'Keep practicing — review where you went wrong below.';
+
+      let reviewHTML = '';
+      if (r.review && r.review.length) {
+        reviewHTML = '<div class="review-section"><h3>Review your answers</h3>';
+        r.review.forEach(st => {
+          const tag = st.status === 'correct' ? '<span class="r-correct">✓ correct (' + st.grade + '%)</span>'
+            : st.status === 'revealed' ? '<span class="r-wrong">✗ revealed (0%)</span>'
+            : '<span class="r-neutral">not attempted</span>';
+          let rows = '';
+          Object.keys(st.cells).forEach(k => {
+            const c = st.cells[k];
+            const mark = c.isCorrect ? '<span class="r-correct">✓</span>' : '<span class="r-wrong">✗</span>';
+            rows += `<div class="review-grid">
+              <span class="h">${esc(k)}</span>
+              <span>Your answer: <b class="${c.isCorrect ? 'r-correct' : 'r-wrong'}">${esc(c.student) || '—'}</b></span>
+              <span>Correct: <b class="r-correct">${esc(c.correct)}</b></span>
+              <span>${mark}</span>
+            </div>`;
+          });
+          reviewHTML += `<div class="review-step">
+            <div class="review-step-head"><span>Step ${st.key} — ${esc(st.title)}</span><span class="r-tag">${tag}</span></div>
+            ${rows || '<div class="review-grid"><span class="r-neutral">No inputs for this step.</span></div>'}
+          </div>`;
+        });
+        reviewHTML += '</div>';
+      }
 
       let breakdownHTML = '';
       if (r.breakdown && r.breakdown.length) {
         breakdownHTML = '<div class="breakdown"><h3>Step Breakdown</h3><table class="datatable"><tbody>';
         r.breakdown.forEach(b => {
-          breakdownHTML += '<tr><td>Step ' + b.step + '</td><td>' + b.earned + ' / ' + b.total + ' inputs</td>' +
-            '<td><div class="minibar"><span style="width:' + b.fraction + '%"></span></div></td>' +
+          breakdownHTML += '<tr><td>Step ' + b.step + '</td><td>' + b.earned + ' / ' + b.total + ' pts</td>' +
+            '<td><div class="minibar"><span style="width:' + (b.fraction || 0) + '%"></span></div></td>' +
             '<td>' + (b.isCorrect ? '✅' : '❌') + '</td></tr>';
         });
         breakdownHTML += '</tbody></table></div>';
@@ -1011,64 +1197,39 @@
           <div class="result-card">
             <div class="ring big" style="--p:${pct}"><span>${pct}%</span></div>
             <h1>${esc(actTitle(r.method))}</h1>
-            <p class="muted">${r.breakdown && r.breakdown.length ? correct + ' of ' + total + ' steps fully correct' : 'Final score'}</p>
+            <p class="muted">${total ? correct + ' of ' + total + ' steps fully correct' : 'Final score'}</p>
             <p class="msg">${msg}</p>
             ${breakdownHTML}
+            ${reviewHTML}
             <div class="result-actions">
               <button class="btn primary" onclick="go('home')">Back to Home</button>
               <button class="btn ghost" onclick="window.print()">Print</button>
             </div>
             ${r.fileUrl && r.fileUrl !== 'No File Uploaded'
-              ? '<p class="muted" style="margin-top:8px">File: <a href="' + esc(r.fileUrl) + '" target="_blank" rel="noopener">view file</a></p>' : ''}
+              ? '<p class="muted" style="margin-top:8px">File: <a href="' + esc(r.fileUrl) + '" target="_blank" rel="noopener">view your uploaded solution</a></p>' : ''}
           </div>
         </div>`;
       typeset();
     }
 
     // ============================================================
-    // Admin / Instructor portal
+    // Admin / Instructor portal (username + password)
     // ============================================================
-    function renderAdminLogin() {
-      document.getElementById('app').innerHTML = `
-        <div class="auth-wrap">
-          <div class="auth-card">
-            <div class="auth-logo">🎓</div>
-            <h1>Instructor Portal</h1>
-            <p class="emailline muted">Signed in as: <b>${esc(S.email) || '…'}</b></p>
-            <form onsubmit="event.preventDefault(); adminLogin();">
-              <label>Instructor PIN</label>
-              <input id="adminPin" type="password" placeholder="••••••">
-              <button class="btn primary block" type="submit" style="margin-top:12px">Unlock</button>
-            </form>
-            <div><button class="linklike" onclick="setView('login')">← Back to login</button></div>
-          </div>
-        </div>`;
-      setTimeout(() => { const p = document.getElementById('adminPin'); if (p) p.focus(); }, 60);
-      typeset();
-    }
-
-    function adminLogin() {
-      const pin = document.getElementById('adminPin').value;
-      S._adminPin = pin;
-      if (!pin) return toast('Enter the PIN.');
-      refreshAdmin();
-    }
-
     function refreshAdmin() {
       setLoading(true);
       google.script.run
         .withSuccessHandler(res => {
           setLoading(false);
-          if (res.success) { S._adminData = res.data; S._adminName = res.adminName; setView('admin'); }
-          else toast(res.message || 'Could not open the portal. Please log in again.');
+          if (res.success) { S._adminData = res.data; S.staff = S.staff || {}; S.staff.name = res.adminName; setView('admin'); }
+          else toast(res.message || 'Session expired — log in again.');
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .getAdminData(S._adminPin);
+        .getAdminData(S._adminUser, S._adminPass);
     }
 
     function renderAdmin() {
       const data = S._adminData;
-      if (!data) return setView('adminLogin');
+      if (!data) return setView('login');
       const tab = S._adminTab;
       const body = tab === 'activities' ? adminActivitiesPanel() : adminStudentsPanel();
       document.getElementById('app').innerHTML = shell(`
@@ -1084,12 +1245,10 @@
           <button class="admin-tab ${tab === 'activities' ? 'active' : ''}" onclick="setAdminTab('activities')">🧩 Activities</button>
         </div>
         ${body}
-      `, { title: 'Instructor Portal', admin: true, actions: '<button class="btn ghost sm" onclick="refreshAdmin()">⟳ Refresh</button><button class="btn ghost sm" onclick="logout()">Log out</button>' });
+      `, { title: 'Instructor Portal', admin: true, overview: tab === 'overview', activities: tab === 'activities', actions: '<button class="btn ghost sm" onclick="refreshAdmin()">⟳ Refresh</button><button class="btn ghost sm" onclick="logout()">Log out</button>' });
       typeset();
     }
-
     function setAdminTab(t) { S._adminTab = t; renderAdmin(); }
-
     function statCard(label, num, color) {
       return `<div class="stat-card"><div class="s-num" style="color:${color}">${num}</div><div class="s-lab">${label}</div></div>`;
     }
@@ -1099,7 +1258,6 @@
       const data = S._adminData;
       const pending = data.pending || [];
       const accounts = data.accounts || [];
-
       let pendingHTML = '<h3 style="margin:14px 0 8px">Pending Approvals (' + pending.length + ')</h3>';
       if (!pending.length) pendingHTML += '<p class="muted">No accounts waiting for approval.</p>';
       else {
@@ -1111,7 +1269,6 @@
         });
         pendingHTML += '</tbody></table></div>';
       }
-
       const addForm =
         '<div class="resetbox"><b>Add account:</b> ' +
         '<input id="addId" placeholder="ID (01-2526-123456)"> ' +
@@ -1121,13 +1278,11 @@
         '<select id="addRole"><option value="student">Student</option><option value="admin">Admin</option></select> ' +
         '<input id="addPwd" type="password" placeholder="Password (students)"> ' +
         '<button class="btn primary sm" onclick="adminAddAccount()">Add</button></div>';
-
       const resetBox =
         '<div class="resetbox"><b>Reset an activity (allow retake):</b> ' +
         '<input id="resetId" placeholder="Student ID"> ' +
         '<select id="resetMethod">' + (data.activities || []).filter(a => a.status === 'active').map(a => '<option value="' + esc(a.slug) + '">' + esc(a.title) + '</option>').join('') + '</select> ' +
         '<button class="btn ghost sm" onclick="adminReset()">Reset</button></div>';
-
       let accountsHTML = '<h3 style="margin:16px 0 8px">All Accounts (' + accounts.length + ')</h3>';
       if (!accounts.length) accountsHTML += '<p class="muted">No accounts yet.</p>';
       else {
@@ -1145,7 +1300,6 @@
         });
         accountsHTML += '</tbody></table></div>';
       }
-
       return `
         ${resetBox}
         ${addForm}
@@ -1196,21 +1350,30 @@
       return listHTML + addActivityForm();
     }
 
+    const AI_PROMPT = `You are an activity author for the "Numerical Solutions Laboratory" LMS. Create ONE activity definition as a SINGLE JSON object with NO extra text, code fences, or markdown.
+
+RULES (strict):
+1. Output ONLY the JSON. No explanations, no \`\`\` fences.
+2. The JSON must match the schema documented in ACTIVITY-SCHEMA.md exactly.
+3. "kind" is either "linear-system" or "quiz".
+4. If "kind" is "linear-system": "solver" MUST be one of: cramers, gaussian, gaussjordan, jacobi, seidel. Step input keys MUST use the exact solver keys (detA, detA1..4, x1..4 for cramers; matrix steps use "matrix": true for gaussian/gaussjordan; i1_..iN_x1..4 for jacobi/seidel).
+5. If "kind" is "quiz": every input needs "type" (number|text|choice), "expected", and for choices "options". Number inputs need "tolerance": 0.05.
+6. "steps" must be a non-empty array; each step has a numeric "key", a "title", a "prompt", and inputs/matrix/setup.
+7. Use inline LaTeX like \\( \\det(A) \\) in titles, prompts, and labels.
+8. Optional config: "attemptLimit": 3, "attemptGrades": [100,75,60], "timeLimitMinutes": 20.
+9. Topic: {TOPIC}
+
+Return the JSON now.`;
+
     function addActivityForm() {
       return `
         <h3 style="margin:18px 0 8px">Add / Edit Activity</h3>
         <div class="builder">
           <div class="b-panel">
             <h4>Activity details</h4>
-            <div class="b-row">
-              <div class="b-field" style="flex:1"><span>Title</span><input id="actTitle" placeholder="e.g. Matrix Basics Quiz"></div>
-            </div>
-            <div class="b-row">
-              <div class="b-field" style="flex:1"><span>Slug (url key, lowercase)</span><input id="actSlug" placeholder="matrix-basics"></div>
-            </div>
-            <div class="b-row">
-              <div class="b-field" style="flex:1"><span>Description</span><input id="actDesc" placeholder="Short description shown on cards"></div>
-            </div>
+            <div class="b-row"><div class="b-field" style="flex:1"><span>Title</span><input id="actTitle" placeholder="e.g. Matrix Basics Quiz"></div></div>
+            <div class="b-row"><div class="b-field" style="flex:1"><span>Slug (url key, lowercase)</span><input id="actSlug" placeholder="matrix-basics"></div></div>
+            <div class="b-row"><div class="b-field" style="flex:1"><span>Description</span><input id="actDesc" placeholder="Short description shown on cards"></div></div>
             <div class="b-row">
               <div class="b-field"><span>Icon</span><input id="actIcon" placeholder="▸" value="▸" style="width:70px"></div>
               <div class="b-field"><span>Color</span><input id="actColor" type="color" value="#4f46e5" style="width:70px;padding:2px"></div>
@@ -1223,7 +1386,7 @@
                 <option value="quiz">Quiz (Q&A)</option>
               </select>
             </div>
-            <div class="b-field"><span>Definition JSON <span class="muted">(see ACTIVITY-SCHEMA.md — AI-friendly)</span></span>
+            <div class="b-field"><span>Definition JSON <span class="muted">(see ACTIVITY-SCHEMA.md)</span></span>
               <textarea id="actDef" spellcheck="false"></textarea>
             </div>
             <div class="b-row">
@@ -1231,20 +1394,29 @@
               <button class="btn primary sm" onclick="adminAddActivity()">Save Activity</button>
               <span id="actStatus"></span>
             </div>
-            <p class="muted" style="font-size:12px;margin-top:10px">Tip: paste a definition written by an AI (Gemini, ChatGPT). It must follow the schema in <b>ACTIVITY-SCHEMA.md</b>.</p>
+            <div class="b-row" style="margin-top:10px">
+              <button class="btn ghost sm" onclick="copyActivityPrompt()">📋 Copy AI prompt</button>
+            </div>
+            <p class="muted" style="font-size:12px;margin-top:8px">Use the <b>AI prompt</b> to ask Gemini / ChatGPT to generate a definition, then paste the JSON above.</p>
           </div>
           <div class="b-panel">
             <h4>How it works</h4>
             <p class="muted" style="font-size:13px;line-height:1.6">Each activity is a JSON definition. Two kinds are supported:
               <ul style="font-size:13px;padding-left:18px;margin:8px 0;line-height:1.7">
-                <li><b>Linear System</b> — a generated random 4×4 system; steps are validated by the solver engine. <code>solver</code> must be one of: <code>cramers, gaussian, gaussjordan, jacobi, seidel</code>.</li>
-                <li><b>Quiz</b> — static step-by-step questions with numbers, text, or multiple choice (<code>expected</code> answers).</li>
+                <li><b>Linear System</b> — a random 4×4 system (unique per student ID); 3 attempts per step (100 / 75 / 60 %, 0 on 3rd fail); correct answer revealed after the 3rd wrong attempt.</li>
+                <li><b>Quiz</b> — static step-by-step questions with numbers, text, or multiple choice.</li>
               </ul>
             </p>
-            <p class="muted" style="font-size:13px;line-height:1.6">LaTeX is supported in titles, prompts and labels using <code>\\( ... \\)</code>.</p>
+            <p class="muted" style="font-size:13px;line-height:1.6">Every module has a <b>20-minute countdown</b> (configurable). Students cannot leave a started module until they submit. Uploads are PDF/images only.</p>
             <div id="actPreview"></div>
           </div>
         </div>`;
+    }
+
+    function copyActivityPrompt() {
+      const topic = document.getElementById('actTitle') && document.getElementById('actTitle').value
+        ? document.getElementById('actTitle').value : 'a numerical-methods activity';
+      copyText(AI_PROMPT.replace('{TOPIC}', topic));
     }
 
     function loadActivityTemplate(kind) {
@@ -1253,7 +1425,7 @@
   "schemaVersion": 1,
   "kind": "linear-system",
   "solver": "cramers",
-  "config": { "size": 4 },
+  "config": { "size": 4, "attemptLimit": 3, "attemptGrades": [100,75,60], "timeLimitMinutes": 20 },
   "instructions": "Use Cramer's rule: compute \\\\(\\\\det(A)\\\\), then for each variable replace one column of \\\\(A\\\\) with \\\\(\\\\mathbf{b}\\\\) and compute the new determinant. \\\\(x_i = \\\\det(A_{x_i})/\\\\det(A)\\\\).",
   "steps": [
     { "key": 1, "title": "Compute \\\\(\\\\det(A)\\\\)", "prompt": "Compute the determinant of the coefficient matrix \\\\(A\\\\).", "inputs": [ { "key": "detA", "label": "\\\\det(A)" } ] },
@@ -1266,6 +1438,7 @@
         quiz: `{
   "schemaVersion": 1,
   "kind": "quiz",
+  "config": { "attemptLimit": 3, "attemptGrades": [100,75,60], "timeLimitMinutes": 20 },
   "instructions": "Answer each question. Choose the best option or type the value.",
   "steps": [
     { "key": 1, "title": "Concept check", "prompt": "Which method solves a linear system by computing determinants?", "inputs": [ { "key": "q1", "label": "Your answer", "type": "choice", "options": ["Cramer's rule", "Jacobi", "Gauss-Seidel"], "expected": "Cramer's rule" } ] },
@@ -1314,22 +1487,18 @@
           else toast(res.message || 'Could not save activity.');
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminAddActivity(S._adminPin, slug, title, document.getElementById('actDesc').value.trim(), document.getElementById('actIcon').value || '▸', document.getElementById('actColor').value, document.getElementById('actKind').value, def);
+        .adminAddActivity(S._adminUser, S._adminPass, slug, title, document.getElementById('actDesc').value.trim(), document.getElementById('actIcon').value || '▸', document.getElementById('actColor').value, document.getElementById('actKind').value, def);
     }
     function adminArchive(slug, restore) {
       if (!confirm((restore ? 'Restore' : 'Archive') + ' activity "' + slug + '"?')) return;
       setLoading(true);
       google.script.run
-        .withSuccessHandler(res => {
-          setLoading(false);
-          if (res.success) { toast('Updated.'); refreshAdmin(); }
-          else toast(res.message || 'Update failed.');
-        })
+        .withSuccessHandler(res => { setLoading(false); if (res.success) { toast('Updated.'); refreshAdmin(); } else toast(res.message || 'Update failed.'); })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminArchiveActivity(S._adminPin, slug, !restore);
+        .adminArchiveActivity(S._adminUser, S._adminPass, slug, !restore);
     }
 
-    // ---- Admin actions ----
+    // ---- Admin actions (username + password) ----
     function adminApproveRow(i, action) {
       const acct = (S._adminData.pending || [])[i];
       if (!acct) return;
@@ -1337,7 +1506,7 @@
       google.script.run
         .withSuccessHandler(res => { setLoading(false); if (res.success) { toast(action === 'approve' ? 'Account approved.' : 'Account rejected.'); refreshAdmin(); } else toast(res.message || 'Update failed.'); })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminApprove(S._adminPin, acct[0], action);
+        .adminApprove(S._adminUser, S._adminPass, acct[0], action);
     }
     function adminApproveById(i, action) {
       const acct = (S._adminData.accounts || [])[i];
@@ -1346,7 +1515,7 @@
       google.script.run
         .withSuccessHandler(res => { setLoading(false); if (res.success) { toast('Updated.'); refreshAdmin(); } else toast(res.message || 'Update failed.'); })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminApprove(S._adminPin, acct[0], action);
+        .adminApprove(S._adminUser, S._adminPass, acct[0], action);
     }
     function adminResetPwdRow(i) {
       const acct = (S._adminData.accounts || [])[i];
@@ -1358,7 +1527,7 @@
       google.script.run
         .withSuccessHandler(res => { setLoading(false); if (res.success) { toast('Password reset.'); refreshAdmin(); } else toast(res.message || 'Reset failed.'); })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminResetPassword(S._adminPin, acct[0], np);
+        .adminResetPassword(S._adminUser, S._adminPass, acct[0], np);
     }
     function adminAddAccount() {
       const id = document.getElementById('addId').value.trim();
@@ -1372,7 +1541,7 @@
       google.script.run
         .withSuccessHandler(res => { setLoading(false); if (res.success) { toast('Account added.'); refreshAdmin(); } else toast(res.message || 'Could not add account.'); })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminAddAccount(S._adminPin, id, f, l, email, role, pwd);
+        .adminAddAccount(S._adminUser, S._adminPass, id, f, l, email, role, pwd);
     }
     function adminReset() {
       const sid = document.getElementById('resetId').value.trim();
@@ -1382,7 +1551,7 @@
       google.script.run
         .withSuccessHandler(res => { setLoading(false); if (res.success) { toast('Activity reset — student can retake it.'); refreshAdmin(); } else toast(res.message || 'Reset failed.'); })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminResetModule(S._adminPin, sid, slug);
+        .adminResetModule(S._adminUser, S._adminPass, sid, slug);
     }
     function tableHTML(rows) {
       if (!rows || !rows.length) return '<p class="muted">No data yet.</p>';

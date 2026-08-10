@@ -1,5 +1,38 @@
-// /api/admin — instructor portal (PIN-protected)
-import { supabase, json, envReady, ADMIN_PIN, makeSalt, hashPassword, MIN_PASSWORD_LEN } from '../lib/db.js';
+// /api/admin — instructor portal (username + password)
+import { supabase, json, envReady, makeSalt, hashPassword, verifyPassword, MIN_PASSWORD_LEN } from '../lib/db.js';
+
+async function adminGate(body) {
+  const username = String(body.username || '').trim();
+  const password = String(body.authPassword || '');
+  if (!username || !password) return { ok: false, message: 'Username and password are required.' };
+  const { data: acct } = await supabase
+    .from('accounts').select('*').eq('id', username).eq('role', 'admin').maybeSingle();
+  if (!acct) return { ok: false, message: 'Invalid username or password.' };
+  if (acct.status !== 'approved') return { ok: false, message: 'This admin account is not active.' };
+  if (!verifyPassword(password, acct.password_salt, acct.password_hash)) {
+    return { ok: false, message: 'Invalid username or password.' };
+  }
+  return { ok: true, name: `${acct.first_name} ${acct.last_name}`.trim() || username };
+}
+
+async function buildAdminPayload() {
+  const { data: accounts } = await supabase.from('accounts').select('*').order('id');
+  const { data: scores } = await supabase.from('scores').select('*').order('id', { ascending: false });
+  const { data: status } = await supabase.from('module_status').select('*').order('student_id');
+  const { data: attempts } = await supabase.from('attempts').select('*').order('id', { ascending: false });
+  const { data: activities } = await supabase.from('activities').select('*').order('sort_order');
+  const { data: progress } = await supabase.from('activity_progress').select('*').order('student_id');
+  const list = accounts || [];
+  return {
+    accounts: list.map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash]),
+    pending: list.filter((a) => a.status === 'pending').map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash]),
+    scores: (scores || []).map((s) => [s.created_at, s.student_id, s.last_name, s.first_name, s.method, s.score, s.file_url]),
+    status: (status || []).map((s) => [s.student_id, s.name, s.cramers, s.gaussian, s.gaussjordan, s.jacobi, s.seidel]),
+    attempts: (attempts || []).map((a) => [a.student_id, a.method, a.matrix_a, a.vector_b, a.target_n, a.status, a.started_at, a.finished_at, a.score, a.file_url, a.step_attempts, a.submitted_answers]),
+    activities: (activities || []).map((a) => ({ slug: a.slug, title: a.title, description: a.description, icon: a.icon, color: a.color, kind: a.kind, status: a.status, sort_order: a.sort_order, definition: a.definition, created_at: a.created_at })),
+    progress: (progress || []).map((p) => [p.student_id, p.activity, p.status, p.score, p.updated_at, p.attempt_count]),
+  };
+}
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -8,31 +41,23 @@ export default async function handler(req, res) {
 
   const body = req.body || {};
   const action = body.action;
-  if (String(body.pin || '') !== ADMIN_PIN) return json(res, 401, { success: false, message: 'Invalid PIN.' });
+
+  // LOGIN — username + password (default: adminjhundel / jhundel1497, seeded).
+  if (action === 'adminlogin') {
+    const gate = await adminGate(body);
+    if (!gate.ok) return json(res, 401, { success: false, message: gate.message });
+    const data = await buildAdminPayload();
+    return json(res, 200, { success: true, adminName: gate.name, data });
+  }
+
+  // All other admin actions require a valid staff session.
+  const gate = await adminGate(body);
+  if (!gate.ok) return json(res, 401, { success: false, message: gate.message });
 
   // DATA — full portal payload.
   if (action === 'data') {
-    const { data: accounts } = await supabase.from('accounts').select('*').order('id');
-    const { data: scores } = await supabase.from('scores').select('*').order('id', { ascending: false });
-    const { data: status } = await supabase.from('module_status').select('*').order('student_id');
-    const { data: attempts } = await supabase.from('attempts').select('*').order('id', { ascending: false });
-    const { data: activities } = await supabase.from('activities').select('*').order('sort_order');
-    const { data: progress } = await supabase.from('activity_progress').select('*').order('student_id');
-    const list = accounts || [];
-    const admin = list.find((a) => a.role === 'admin' && a.status === 'approved');
-    return json(res, 200, {
-      success: true,
-      adminName: admin ? `${admin.first_name} ${admin.last_name}`.trim() : 'Instructor',
-      data: {
-        accounts: list.map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash]),
-        pending: list.filter((a) => a.status === 'pending').map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash]),
-        scores: (scores || []).map((s) => [s.created_at, s.student_id, s.last_name, s.first_name, s.method, s.score, s.file_url]),
-        status: (status || []).map((s) => [s.student_id, s.name, s.cramers, s.gaussian, s.gaussjordan, s.jacobi, s.seidel]),
-        attempts: (attempts || []).map((a) => [a.student_id, a.method, a.matrix_a, a.vector_b, a.target_n, a.status, a.started_at, a.finished_at, a.score, a.file_url]),
-        activities: (activities || []).map((a) => ({ slug: a.slug, title: a.title, description: a.description, icon: a.icon, color: a.color, kind: a.kind, status: a.status, sort_order: a.sort_order, definition: a.definition, created_at: a.created_at })),
-        progress: (progress || []).map((p) => [p.student_id, p.activity, p.status, p.score, p.updated_at]),
-      },
-    });
+    const data = await buildAdminPayload();
+    return json(res, 200, { success: true, adminName: gate.name, data });
   }
 
   // APPROVE / REJECT an account.

@@ -1,14 +1,20 @@
-// /api/modules — start, validate, finalize, giveup
-// Activity-driven: every activity lives in the `activities` table.
-//   'linear-system' → math validated by lib/solvers.js using definition.solver
-//   'quiz'          → static Q&A validated by validateQuizStep(s) in lib/solvers.js
+// /api/modules — start, validate, finalize, giveup, result
+// Activity-driven, with strict attempt rules:
+//   * each step allows up to 3 attempts (grades 100 / 75 / 60, 0 on 3rd fail)
+//   * on the 3rd failed attempt the correct values are revealed and the next
+//     step unlocks
+//   * a 20-minute countdown (configurable) locks unfinished steps at 0
+//   * a student cannot start another activity while one is in progress
+//   * uploaded solutions must be PDF or images only
+//   * finished attempts expose a full per-step review (student vs correct)
 import { supabase, json, envReady } from '../lib/db.js';
-import {
-  generateRandomProblem, getSteps, compareStep, validateAllSteps,
-  validateQuizStep, validateQuizSteps,
-} from '../lib/solvers.js';
+import { generateRandomProblem, getSteps, compareStep, validateQuizStep } from '../lib/solvers.js';
 
 const SOLVERS = { cramers: 1, gaussian: 1, gaussjordan: 1, jacobi: 1, seidel: 1 };
+const DEFAULT_GRADES = [100, 75, 60];
+const DEFAULT_ATTEMPT_LIMIT = 3;
+const DEFAULT_TIME_LIMIT_MIN = 20;
+const ALLOWED_UPLOAD = ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp'];
 
 async function getAccount(id) {
   const { data } = await supabase.from('accounts').select('*').eq('id', id.trim()).maybeSingle();
@@ -40,6 +46,115 @@ async function setProgress(id, slug, status, score) {
   await supabase.from('activity_progress').upsert(payload, { onConflict: 'student_id,activity' });
 }
 
+async function bumpAttemptCount(id, slug) {
+  const { data } = await supabase.from('activity_progress')
+    .select('attempt_count').eq('student_id', id).eq('activity', slug).maybeSingle();
+  const next = ((data && data.attempt_count != null ? Number(data.attempt_count) : 0) + 1);
+  await supabase.from('activity_progress').upsert({
+    student_id: id, activity: slug, attempt_count: next, updated_at: new Date().toISOString(),
+  }, { onConflict: 'student_id,activity' });
+  return next;
+}
+
+function actConfig(def) {
+  const c = (def && def.config) || {};
+  return {
+    grades: Array.isArray(c.attemptGrades) && c.attemptGrades.length ? c.attemptGrades : DEFAULT_GRADES,
+    limit: Number(c.attemptLimit) || DEFAULT_ATTEMPT_LIMIT,
+    timeLimitMin: Number(c.timeLimitMinutes) || DEFAULT_TIME_LIMIT_MIN,
+  };
+}
+
+function deadlineIso(startedAt, timeLimitMin) {
+  return new Date(new Date(startedAt).getTime() + timeLimitMin * 60000).toISOString();
+}
+
+function isExpired(startedAt, timeLimitMin) {
+  return Date.now() > new Date(startedAt).getTime() + timeLimitMin * 60000;
+}
+
+function stepState(map, key) {
+  const s = (map && map[key]) || {};
+  return { attempts: Number(s.attempts) || 0, status: s.status || 'not-started', grade: Number(s.grade) || 0 };
+}
+
+function trueAnswers(kind, def, solver, prob, stepNum) {
+  if (kind === 'quiz') {
+    const step = (def.steps || []).find((x) => Number(x.key) === Number(stepNum));
+    const out = {};
+    ((step && step.inputs) || []).forEach((inp) => { out[inp.key] = String(inp.expected ?? ''); });
+    return out;
+  }
+  return getSteps(solver, prob)[stepNum] || {};
+}
+
+function computeScore(grades, totalSteps) {
+  if (!totalSteps) return 0;
+  const sum = (grades || []).reduce((a, b) => a + (Number(b) || 0), 0);
+  return Math.round(sum / totalSteps);
+}
+
+function buildBreakdown(def, attempts) {
+  const steps = (def && def.steps) || [];
+  const total = steps.length;
+  const stepPoints = total ? Math.round((100 / total) * 100) / 100 : 0;
+  return steps.map((s) => {
+    const st = stepState(attempts, s.key);
+    return {
+      step: s.key,
+      status: st.status,
+      attempts: st.attempts,
+      grade: st.grade,
+      earned: Math.round((st.grade / 100) * stepPoints * 100) / 100,
+      total: stepPoints,
+      fraction: st.grade,
+      isCorrect: st.grade > 0,
+    };
+  });
+}
+
+function quizOk(inp, val) {
+  const v = String(val ?? '').trim();
+  if (v === '') return false;
+  if (inp.type === 'choice') return v === String(inp.expected ?? '');
+  if (inp.type === 'number') {
+    const num = parseFloat(v), exp = parseFloat(inp.expected);
+    if (isNaN(num) || isNaN(exp)) return false;
+    const tol = inp.tolerance != null ? Number(inp.tolerance) : 0.05;
+    return Math.abs(num - exp) <= tol;
+  }
+  return v.toLowerCase() === String(inp.expected ?? '').toLowerCase();
+}
+
+function buildReview(kind, def, solver, prob, answers, attempts) {
+  const steps = [];
+  for (const step of (def && def.steps) || []) {
+    const s = Number(step.key);
+    const st = stepState(attempts, s);
+    const stud = (answers && answers[s]) || {};
+    const cells = {};
+    if (kind === 'quiz') {
+      for (const inp of (step.inputs || [])) {
+        const sv = String(stud[inp.key] ?? '');
+        cells[inp.key] = { student: sv, correct: String(inp.expected ?? ''), isCorrect: quizOk(inp, sv) };
+      }
+    } else {
+      const to = getSteps(solver, prob)[s] || {};
+      for (const k in to) {
+        const sv = String(stud[k] ?? '');
+        const num = parseFloat(sv);
+        cells[k] = {
+          student: sv,
+          correct: String(to[k] ?? ''),
+          isCorrect: !(sv === '' || isNaN(num) || Math.abs(Number(to[k]) - num) > 0.05),
+        };
+      }
+    }
+    steps.push({ key: s, title: step.title || ('Step ' + s), status: st.status, attempts: st.attempts, grade: st.grade, cells });
+  }
+  return steps;
+}
+
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'POST') return json(res, 405, { error: 'Method not allowed' });
@@ -62,24 +177,37 @@ export default async function handler(req, res) {
   const def = activity.definition || {};
   const kind = activity.kind || 'linear-system';
   const solver = def.solver && SOLVERS[def.solver] ? def.solver : slug;
+  const cfg = actConfig(def);
 
-  // START (or resume) an attempt — locks the random problem (linear-system only).
+  // START (or resume) — blocks starting another activity while one is open.
   if (action === 'start') {
+    const { data: otherOpen } = await supabase.from('attempts')
+      .select('method').eq('student_id', id).eq('status', 'in-progress').neq('method', slug).limit(1).maybeSingle();
+    if (otherOpen) {
+      return json(res, 200, { success: false, message: 'Finish your current module first.' });
+    }
+
     const open = await getOpenAttempt(id, slug);
     if (open) {
       await setProgress(id, slug, 'In Progress', null);
       return json(res, 200, {
         success: true, status: 'in-progress', kind,
         matrixA: open.matrix_a, vectorB: open.vector_b, targetN: open.target_n,
+        startedAt: open.started_at, deadline: deadlineIso(open.started_at, cfg.timeLimitMin),
+        timeLimitMinutes: cfg.timeLimitMin, stepAttempts: open.step_attempts || {},
       });
     }
+
     const finished = await getLatestAttempt(id, slug);
     if (finished && finished.status === 'finished') {
       return json(res, 200, { success: true, status: 'finished', score: finished.score });
     }
 
+    // New attempt — deterministic problem seeded from the student's ID.
+    const attemptNo = await bumpAttemptCount(id, slug);
+    const seed = `${id}|${slug}|${attemptNo}`;
     let prob = null;
-    if (kind === 'linear-system') prob = generateRandomProblem();
+    if (kind === 'linear-system') prob = generateRandomProblem(seed);
 
     const { error } = await supabase.from('attempts').insert({
       student_id: id,
@@ -88,50 +216,133 @@ export default async function handler(req, res) {
       vector_b: prob ? prob.vectorB : null,
       target_n: prob ? prob.targetN : 0,
       status: 'in-progress',
+      step_attempts: {},
+      submitted_answers: {},
     });
     if (error) return json(res, 500, { success: false, message: 'Could not start the activity.' });
     await setProgress(id, slug, 'In Progress', null);
+    const open2 = await getOpenAttempt(id, slug);
+    const startedAt = open2 ? open2.started_at : new Date().toISOString();
     return json(res, 200, {
       success: true, status: 'in-progress', kind,
       matrixA: prob ? prob.matrixA : null, vectorB: prob ? prob.vectorB : null, targetN: prob ? prob.targetN : 0,
+      startedAt, deadline: deadlineIso(startedAt, cfg.timeLimitMin),
+      timeLimitMinutes: cfg.timeLimitMin, stepAttempts: {},
+    });
+  }
+
+  // RESULT — full review of a finished attempt.
+  if (action === 'result') {
+    const finished = await getLatestAttempt(id, slug);
+    if (!finished || finished.status !== 'finished') {
+      return json(res, 200, { success: false, message: 'No finished result for this activity.' });
+    }
+    const prob = { matrixA: finished.matrix_a, vectorB: finished.vector_b, targetN: finished.target_n };
+    const attempts = finished.step_attempts || {};
+    const answers = finished.submitted_answers || {};
+    const breakdown = buildBreakdown(def, attempts);
+    const review = buildReview(kind, def, solver, prob, answers, attempts);
+    return json(res, 200, {
+      success: true, status: 'finished',
+      score: finished.score,
+      correctCount: breakdown.filter((b) => b.isCorrect).length,
+      total: (def.steps || []).length,
+      breakdown,
+      review,
+      fileUrl: finished.file_url,
     });
   }
 
   const open = await getOpenAttempt(id, slug);
   if (!open) return json(res, 200, { success: false, message: 'No active attempt. Please start the activity again.' });
   const prob = { matrixA: open.matrix_a, vectorB: open.vector_b, targetN: open.target_n };
+  const expired = isExpired(open.started_at, cfg.timeLimitMin);
 
-  // VALIDATE — single step or all steps (partial credit + breakdown).
+  // VALIDATE — single step or all steps (3-attempt grading + reveal).
   if (action === 'validate') {
+    if (expired) return json(res, 200, { expired: true, message: 'Time is up — submit your solution.' });
     const answers = body.answers || {};
+    const attempts = open.step_attempts || {};
+
+    const checkOne = (stepNum, studentAns) => {
+      const st = stepState(attempts, stepNum);
+      if (st.status === 'correct' || st.status === 'revealed') {
+        return { isCorrect: st.status === 'correct', cells: {}, attemptsUsed: st.attempts, attemptLimit: cfg.limit, grade: st.grade, status: st.status, revealed: st.status === 'revealed' };
+      }
+      let cells;
+      if (kind === 'quiz') cells = validateQuizStep(def, stepNum, studentAns);
+      else cells = compareStep(solver, stepNum, getSteps(solver, prob)[stepNum] || {}, studentAns);
+      const vals = Object.values(cells);
+      const allCorrect = vals.length > 0 && vals.every(Boolean);
+      st.attempts += 1;
+      let revealed = false;
+      if (allCorrect) {
+        st.status = 'correct';
+        st.grade = cfg.grades[Math.min(st.attempts, cfg.limit) - 1] ?? 0;
+      } else if (st.attempts >= cfg.limit) {
+        st.status = 'revealed';
+        st.grade = 0;
+        revealed = true;
+      } else {
+        st.status = 'wrong';
+      }
+      attempts[stepNum] = st;
+      return {
+        isCorrect: allCorrect, cells, attemptsUsed: st.attempts, attemptLimit: cfg.limit,
+        grade: st.grade, status: st.status, revealed,
+        correctValues: revealed ? trueAnswers(kind, def, solver, prob, stepNum) : undefined,
+      };
+    };
+
     if (body.stepNum) {
       const stepNum = Number(body.stepNum);
-      let cells;
-      if (kind === 'quiz') {
-        cells = validateQuizStep(def, stepNum, answers[stepNum] || {});
-      } else {
-        const trueAns = getSteps(solver, prob)[stepNum] || {};
-        cells = compareStep(solver, stepNum, trueAns, answers[stepNum] || {});
-      }
-      const vals = Object.values(cells);
-      return json(res, 200, { isCorrect: vals.length > 0 && vals.every(Boolean), cells });
+      const out = checkOne(stepNum, (answers && answers[stepNum]) || {});
+      await supabase.from('attempts').update({ step_attempts: attempts }).eq('id', open.id);
+      return json(res, 200, out);
     }
-    const result = kind === 'quiz'
-      ? validateQuizSteps(def, answers)
-      : validateAllSteps(solver, prob, answers);
-    return json(res, 200, result);
+
+    // validate all steps
+    const stepResults = {};
+    for (const step of (def.steps || [])) {
+      const s = Number(step.key);
+      const st = stepState(attempts, s);
+      if (st.status === 'correct' || st.status === 'revealed') {
+        stepResults[s] = { isCorrect: st.status === 'correct', cells: {}, attemptsUsed: st.attempts, grade: st.grade, status: st.status, revealed: st.status === 'revealed' };
+        continue;
+      }
+      const out = checkOne(s, (answers && answers[s]) || {});
+      stepResults[s] = out;
+    }
+    await supabase.from('attempts').update({ step_attempts: attempts }).eq('id', open.id);
+    const breakdown = buildBreakdown(def, attempts);
+    return json(res, 200, {
+      stepResults,
+      breakdown,
+      correctCount: breakdown.filter((b) => b.isCorrect).length,
+      total: (def.steps || []).length,
+      score: computeScore(breakdown.map((b) => b.grade), (def.steps || []).length),
+      expired: false,
+    });
   }
 
-  // FINALIZE / GIVE UP — recompute score server-side, upload file, close attempt.
+  // FINALIZE / GIVE UP — score from stored step grades, upload (finalize only), close.
   if (action === 'finalize' || action === 'giveup') {
     const answers = body.answers || {};
-    const result = kind === 'quiz'
-      ? validateQuizSteps(def, answers)
-      : validateAllSteps(solver, prob, answers);
+    const attempts = open.step_attempts || {};
+    const breakdown = buildBreakdown(def, attempts);
+    const score = computeScore(breakdown.map((b) => b.grade), (def.steps || []).length);
+    const correctCount = breakdown.filter((b) => b.isCorrect).length;
+    const review = buildReview(kind, def, solver, prob, answers, attempts);
 
     let fileUrl = 'No File Uploaded';
     if (body.fileData && action === 'finalize') {
-      const ext = String(body.oldName || '').split('.').pop().toLowerCase() || 'bin';
+      const ext = String(body.oldName || '').split('.').pop().toLowerCase() || '';
+      if (!ALLOWED_UPLOAD.includes(ext)) {
+        return json(res, 200, {
+          success: false, message: 'Only PDF or image files are allowed (pdf, png, jpg, jpeg, gif, webp).',
+          score, correctCount, total: (def.steps || []).length, breakdown, review, expired,
+        });
+      }
       try {
         const buf = Buffer.from(body.fileData, 'base64');
         const path = `${id}/${slug}_${Date.now()}.${ext}`;
@@ -146,26 +357,30 @@ export default async function handler(req, res) {
     const { error } = await supabase.from('attempts').update({
       status: 'finished',
       finished_at: new Date().toISOString(),
-      score: result.score,
+      score,
       file_url: fileUrl,
+      step_attempts: attempts,
+      submitted_answers: answers,
     }).eq('id', open.id);
 
     if (!error) {
       await supabase.from('scores').insert({
         student_id: id, last_name: acc.last_name, first_name: acc.first_name,
-        method: slug.toUpperCase(), score: result.score, file_url: fileUrl,
+        method: slug.toUpperCase(), score, file_url: fileUrl,
       });
-      await setProgress(id, slug, 'Finished', result.score);
+      await setProgress(id, slug, 'Finished', score);
     }
 
     return json(res, 200, {
       success: !error,
       status: 'finished',
-      score: result.score,
-      correctCount: result.correctCount,
-      total: result.total,
-      breakdown: result.breakdown,
+      score,
+      correctCount,
+      total: (def.steps || []).length,
+      breakdown,
+      review,
       fileUrl,
+      expired,
       message: error ? 'Could not save your submission.' : undefined,
     });
   }

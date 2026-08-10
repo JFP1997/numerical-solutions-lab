@@ -5,6 +5,7 @@
 //
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import { createClient } from '@supabase/supabase-js';
 import { BUILTIN_ACTIVITIES } from '../lib/activity-defs.js';
@@ -69,6 +70,31 @@ async function main() {
     .select('id', { count: 'exact', head: true });
   if (cErr) console.error('Could not count activities:', cErr.message);
   else console.log(`\nTotal activities in DB: ${count}`);
+
+  // Default instructor account (username + password).
+  const ADMIN_USER = env.ADMIN_USERNAME || 'adminjhundel';
+  const ADMIN_PASS = env.ADMIN_PASSWORD || 'jhundel1497';
+  const salt = crypto.randomBytes(8).toString('hex');
+  const hash = crypto.createHash('sha256').update(salt + ':' + ADMIN_PASS).digest('hex');
+  const { data: existingAdmin } = await supabase
+    .from('accounts').select('id').eq('id', ADMIN_USER).eq('role', 'admin').maybeSingle();
+  if (existingAdmin) {
+    console.log(`✓ admin exists: ${ADMIN_USER} (password unchanged)`);
+  } else {
+    const { error: aErr } = await supabase.from('accounts').insert({
+      id: ADMIN_USER,
+      first_name: 'Instructor',
+      last_name: 'Account',
+      email: '',
+      role: 'admin',
+      status: 'approved',
+      approved_at: new Date().toISOString(),
+      password_salt: salt,
+      password_hash: hash,
+    });
+    if (aErr) console.error(`✗ admin seed: ${aErr.message}`);
+    else console.log(`✓ seeded admin: ${ADMIN_USER}`);
+  }
 }
 
 main().catch((e) => {
