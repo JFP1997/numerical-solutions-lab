@@ -6,7 +6,6 @@
   "scripts": {
     "dev": "vercel dev",
     "start": "vercel dev",
-    "build": "vercel build",
     "deploy": "vercel --prod",
     "login:vercel": "vercel login",
     "login:supabase": "supabase login",
