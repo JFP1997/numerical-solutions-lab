@@ -11,6 +11,7 @@
     "login:supabase": "supabase login",
     "link": "vercel link",
     "db:migrate": "supabase db push",
+    "db:seed": "node scripts/seed-activities.js",
     "setup": "powershell -ExecutionPolicy Bypass -File scripts/connect.ps1"
   },
   "dependencies": {

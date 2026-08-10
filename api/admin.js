@@ -16,6 +16,8 @@ export default async function handler(req, res) {
     const { data: scores } = await supabase.from('scores').select('*').order('id', { ascending: false });
     const { data: status } = await supabase.from('module_status').select('*').order('student_id');
     const { data: attempts } = await supabase.from('attempts').select('*').order('id', { ascending: false });
+    const { data: activities } = await supabase.from('activities').select('*').order('sort_order');
+    const { data: progress } = await supabase.from('activity_progress').select('*').order('student_id');
     const list = accounts || [];
     const admin = list.find((a) => a.role === 'admin' && a.status === 'approved');
     return json(res, 200, {
@@ -27,6 +29,8 @@ export default async function handler(req, res) {
         scores: (scores || []).map((s) => [s.created_at, s.student_id, s.last_name, s.first_name, s.method, s.score, s.file_url]),
         status: (status || []).map((s) => [s.student_id, s.name, s.cramers, s.gaussian, s.gaussjordan, s.jacobi, s.seidel]),
         attempts: (attempts || []).map((a) => [a.student_id, a.method, a.matrix_a, a.vector_b, a.target_n, a.status, a.started_at, a.finished_at, a.score, a.file_url]),
+        activities: (activities || []).map((a) => ({ slug: a.slug, title: a.title, description: a.description, icon: a.icon, color: a.color, kind: a.kind, status: a.status, sort_order: a.sort_order, definition: a.definition, created_at: a.created_at })),
+        progress: (progress || []).map((p) => [p.student_id, p.activity, p.status, p.score, p.updated_at]),
       },
     });
   }
@@ -77,14 +81,105 @@ export default async function handler(req, res) {
     return json(res, error ? 500 : 200, { success: !error, message: error ? error.message : undefined });
   }
 
-  // RESET MODULE — delete attempts so the student can retake with a fresh problem.
+  // RESET ACTIVITY — delete attempts so the student can retake with a fresh problem.
   if (action === 'resetmodule') {
+    const sid = String(body.id || '').trim();
+    const slug = String(body.method || '').toLowerCase();
     const { error } = await supabase.from('attempts')
-      .delete()
-      .eq('student_id', String(body.id || '').trim())
-      .eq('method', String(body.method || '').toLowerCase());
+      .delete().eq('student_id', sid).eq('method', slug);
+    if (!error) await setActivityStatus(sid, slug, 'Pending', null);
+    return json(res, error ? 500 : 200, { success: !error, message: error ? error.message : undefined });
+  }
+
+  // LIST ACTIVITIES (admin view — includes archived + definitions).
+  if (action === 'listactivities') {
+    const { data, error } = await supabase.from('activities').select('*').order('sort_order');
+    return json(res, error ? 500 : 200, {
+      success: !error,
+      activities: (data || []).map((a) => ({
+        slug: a.slug, title: a.title, description: a.description, icon: a.icon,
+        color: a.color, kind: a.kind, status: a.status, sort_order: a.sort_order,
+        definition: a.definition, created_at: a.created_at,
+      })),
+      message: error ? error.message : undefined,
+    });
+  }
+
+  // ADD / UPDATE ACTIVITY — validates an AI-authorable definition (ACTIVITY-SCHEMA.md).
+  if (action === 'addactivity') {
+    const slug = String(body.slug || '').trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').replace(/-+/g, '-');
+    const title = String(body.title || '').trim();
+    if (!slug || !title) return json(res, 400, { success: false, message: 'A slug and title are required.' });
+
+    const def = body.definition;
+    const kind = body.kind === 'quiz' ? 'quiz' : 'linear-system';
+    const validation = validateDefinition(kind, def);
+    if (!validation.ok) return json(res, 400, { success: false, message: validation.error });
+
+    const { data: maxRow } = await supabase.from('activities').select('sort_order').order('sort_order', { ascending: false }).limit(1).maybeSingle();
+    const sortOrder = Number(body.sort_order) || (maxRow && maxRow.sort_order != null ? maxRow.sort_order + 1 : 1);
+
+    const { error } = await supabase.from('activities').upsert({
+      slug,
+      title,
+      description: String(body.description || ''),
+      icon: String(body.icon || '▸'),
+      color: String(body.color || '#4f46e5'),
+      kind,
+      definition: def,
+      status: body.status === 'archived' ? 'archived' : 'active',
+      sort_order: sortOrder,
+    }, { onConflict: 'slug' });
+
+    return json(res, error ? 500 : 200, {
+      success: !error,
+      message: error ? error.message : 'Activity saved.',
+      slug,
+    });
+  }
+
+  // ARCHIVE / UNARCHIVE an activity (hide from students).
+  if (action === 'archiveactivity') {
+    const slug = String(body.slug || '').trim();
+    const status = body.archive === false ? 'active' : 'archived';
+    const { error } = await supabase.from('activities')
+      .update({ status }).eq('slug', slug);
     return json(res, error ? 500 : 200, { success: !error, message: error ? error.message : undefined });
   }
 
   return json(res, 400, { error: 'Unknown action' });
+}
+
+async function setActivityStatus(studentId, slug, status, score) {
+  const payload = { student_id: studentId, activity: slug, status, updated_at: new Date().toISOString() };
+  if (score != null) payload.score = score;
+  await supabase.from('activity_progress').upsert(payload, { onConflict: 'student_id,activity' });
+}
+
+// Lightweight validation so an AI/builder can't save a broken activity.
+function validateDefinition(kind, def) {
+  if (!def || typeof def !== 'object' || Array.isArray(def)) return { ok: false, error: 'Definition must be a JSON object.' };
+  if (kind === 'linear-system') {
+    if (!['cramers', 'gaussian', 'gaussjordan', 'jacobi', 'seidel'].includes(def.solver)) {
+      return { ok: false, error: 'Linear-system definitions need a valid "solver" (cramers, gaussian, gaussjordan, jacobi, seidel).' };
+    }
+  }
+  if (!Array.isArray(def.steps) || def.steps.length === 0) {
+    return { ok: false, error: 'Definition needs a non-empty "steps" array.' };
+  }
+  for (const step of def.steps) {
+    if (!step || typeof step !== 'object') return { ok: false, error: 'Each step must be an object.' };
+    if (step.key == null) return { ok: false, error: 'Each step needs a numeric "key".' };
+    if (!step.title) return { ok: false, error: `Step ${step.key} needs a "title".` };
+    if (!step.matrix && !step.setup && !Array.isArray(step.inputs)) {
+      return { ok: false, error: `Step ${step.key} needs "inputs", "matrix": true, or "setup": true.` };
+    }
+    if (kind === 'quiz' && Array.isArray(step.inputs)) {
+      for (const inp of step.inputs) {
+        if (!inp || !inp.key || !inp.label) return { ok: false, error: `Quiz step ${step.key} inputs need "key" and "label".` };
+        if (inp.expected === undefined || inp.expected === '') return { ok: false, error: `Quiz step ${step.key} input "${inp.key}" needs an "expected" answer.` };
+      }
+    }
+  }
+  return { ok: true };
 }

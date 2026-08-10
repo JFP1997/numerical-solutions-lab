@@ -74,6 +74,14 @@ export default async function handler(req, res) {
       if (!inProgressModules.includes(m)) inProgressModules.push(m);
     }
 
+    // LMS: activities catalog + per-activity progress (dynamic).
+    const { data: activities } = await supabase
+      .from('activities').select('*').eq('status', 'active').order('sort_order', { ascending: true });
+    const { data: progressRows } = await supabase
+      .from('activity_progress').select('*').eq('student_id', id);
+    const progress = {};
+    for (const p of progressRows || []) progress[p.activity] = { status: p.status, score: p.score };
+
     const { data: ms } = await supabase.from('module_status').select('student_id').eq('student_id', id).maybeSingle();
     if (!ms) await supabase.from('module_status').insert({ student_id: id, name: `${acc.last_name}, ${acc.first_name}` });
 
@@ -87,6 +95,11 @@ export default async function handler(req, res) {
       completedDbModules,
       latestScores,
       inProgressModules,
+      activities: (activities || []).map((a) => ({
+        slug: a.slug, title: a.title, description: a.description,
+        icon: a.icon, color: a.color, kind: a.kind, sort_order: a.sort_order,
+      })),
+      progress,
     });
   }
 
