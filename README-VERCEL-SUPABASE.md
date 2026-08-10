@@ -107,10 +107,29 @@ This build is a **learning management system**. Every module is an *activity*:
 The instructor can add activities from **Instructor Portal → Activities**. The
 definition is a JSON object following **`ACTIVITY-SCHEMA.md`** — a documented
 format that AI assistants (Gemini, ChatGPT, …) can read to author activities.
+A ready-to-paste prompt lives in **`AI-ACTIVITY-PROMPT.md`** (also available via
+the **"📋 Copy AI prompt"** button in the admin portal).
 
-Students see an **autohide sidebar** to navigate between activities. Each
-activity shows the system in **LaTeX** and guides the student through
-**vertical steps** — the next step only appears once the current one is correct.
+### Assessment & attempt rules
+- Each **step** allows up to **3 attempts** with degrading grades:
+  **1st = 100 %, 2nd = 75 %, 3rd = 60 %** of that step's points; a wrong 3rd
+  attempt scores **0** and the **correct answer is revealed** in red so the
+  student can proceed to the next step.
+- Every module has a **20-minute countdown** (configurable per activity via
+  `config.timeLimitMinutes`). When it hits 0:00, unfinished steps are locked at
+  0 and the student is sent to the upload/submit screen.
+- The random linear-system problem is **deterministic per student ID** — every
+  student gets a stable, unique dataset; a fresh one is generated after a reset.
+- A student **cannot leave a started module** (sidebar/back blocked) until they
+  **submit**. After submitting they can **review** their answers vs the correct
+  ones, step by step, from the Home screen.
+- Solutions are uploaded as **PDF or images only**, and only after all steps are
+  complete (or the timer expires).
+
+### Staff access
+- Staff sign in from the **login page only** (subtle "Staff access" link) with a
+  **username + password** (default: `adminjhundel` / `jhundel1497`, seeded by
+  `npm run db:seed`). Students never see an admin entry point.
 
 ---
 

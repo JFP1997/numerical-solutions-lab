@@ -31,11 +31,25 @@ Every activity is a JSON object stored in the `activities` table. There are
   "schemaVersion": 1,          // always 1
   "kind": "linear-system",     // "linear-system" | "quiz"
   "solver": "cramers",         // ONLY for linear-system: one of the 5 solvers
-  "config": { "size": 4 },     // optional extra config (ignored by engine)
+  "config": {
+    "size": 4,                 // optional extra config
+    "attemptLimit": 3,         // optional: attempts per step (default 3)
+    "attemptGrades": [100,75,60], // optional: grade for correct on attempt 1/2/3
+    "timeLimitMinutes": 20     // optional: countdown (default 20)
+  },
   "instructions": "Markdown/LaTeX shown to the student at the top of the activity.",
   "steps": [ /* see below */ ]
 }
 ```
+
+### Attempt / grading rules (built into the engine)
+
+Every step allows up to `attemptLimit` attempts (default 3). The grade is
+`attemptGrades[attempt-1]` when the step is answered correctly on that attempt,
+and **0** if the 3rd attempt is wrong — at which point the correct answer is
+revealed and the next step unlocks. All steps are worth an equal share of 100
+points. A countdown (`timeLimitMinutes`, default 20) locks unfinished steps at 0
+when it expires.
 
 ### Allowed `solver` values (linear-system only)
 
