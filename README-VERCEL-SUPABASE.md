@@ -84,10 +84,33 @@ Open the Command Palette → **Tasks: Run Task** → choose:
    ```powershell
    npm run db:migrate     # = supabase db push
    ```
-   > ✅ Already applied to `plvsxzfrsybbcmthkueq` (migration `0001`).
-4. **Manual step — storage bucket.** The CLI can't create buckets; create a
+   > ✅ Already applied to `plvsxzfrsybbcmthkueq` (migrations `0001`, `0002`).
+4. Seed the built-in activities (the 5 numerical methods):
+   ```powershell
+   npm run db:seed
+   ```
+   > ✅ Already seeded.
+5. **Manual step — storage bucket.** The CLI can't create buckets; create a
    **public** bucket named `lab-files` in the Supabase dashboard:
    **Storage → New bucket → name `lab-files` → Public**.
+
+---
+
+## LMS — activities
+
+This build is a **learning management system**. Every module is an *activity*:
+
+- **Linear System** — a random 4×4 system the student solves step by step with
+  one of the 5 numerical methods (validated by the solver engine).
+- **Quiz** — custom step-by-step Q&A (numbers, text, multiple choice).
+
+The instructor can add activities from **Instructor Portal → Activities**. The
+definition is a JSON object following **`ACTIVITY-SCHEMA.md`** — a documented
+format that AI assistants (Gemini, ChatGPT, …) can read to author activities.
+
+Students see an **autohide sidebar** to navigate between activities. Each
+activity shows the system in **LaTeX** and guides the student through
+**vertical steps** — the next step only appears once the current one is correct.
 
 ---
 
@@ -151,11 +174,16 @@ are needed.
 | `getCurrentUserEmail()` | `POST /api/auth {action:'session'}` |
 | `getDashboardData(id, password)` | `POST /api/auth {action:'login'}` |
 | `registerStudent(id,f,l,pwd)` | `POST /api/auth {action:'register'}` |
-| `startModule(id, method)` | `POST /api/modules {action:'start'}` |
+| `getActivities(id)` | `POST /api/activities {action:'list'}` |
+| `getActivityDefinition(slug)` | `POST /api/activities {action:'get'}` |
+| `startModule(id, slug)` | `POST /api/modules {action:'start'}` |
 | `validateMethodStep` / `validateAllSteps` | `POST /api/modules {action:'validate'}` |
 | `finalizeLab` / `giveUpLab` | `POST /api/modules {action:'finalize'/'giveup'}` |
 | `getAdminData(pin)` | `POST /api/admin {action:'data'}` |
 | `adminApprove/adminAddAccount/adminResetPassword/adminResetModule` | `POST /api/admin` |
+| `adminListActivities` | `POST /api/admin {action:'listactivities'}` |
+| `adminAddActivity` | `POST /api/admin {action:'addactivity'}` |
+| `adminArchiveActivity` | `POST /api/admin {action:'archiveactivity'}` |
 
 Passwords are stored as **salted SHA-256** (same scheme as the Apps Script
 version), scores are always recomputed server-side, and problems are locked per
