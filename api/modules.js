@@ -229,10 +229,14 @@ export default async function handler(req, res) {
     }
 
     // New attempt — deterministic problem seeded from the student's ID.
+    // Exact methods (cramers/gaussian/gaussjordan) share ONE matrix; iterative
+    // methods (jacobi/seidel) share a strictly diagonally-dominant matrix. The
+    // attempt number keeps retakes fresh.
     const attemptNo = await bumpAttemptCount(id, slug);
-    const seed = `${id}|${slug}|${attemptNo}`;
+    const exact = ['cramers', 'gaussian', 'gaussjordan'].includes(solver);
+    const seed = `${id}|${exact ? 'exact' : 'iterative'}|${attemptNo}`;
     let prob = null;
-    if (kind === 'linear-system') prob = generateRandomProblem(seed);
+    if (kind === 'linear-system') prob = generateRandomProblem(seed, exact ? 'exact' : 'iterative');
 
     const { error } = await supabase.from('attempts').insert({
       student_id: id,
@@ -353,6 +357,11 @@ export default async function handler(req, res) {
 
   // FINALIZE / GIVE UP — score from stored step grades, upload (finalize only), close.
   if (action === 'finalize' || action === 'giveup') {
+    // A submission is NOT accepted without an uploaded solution file. (Forfeits
+    // via giveup are exempt — they just record the partial score on leaving.)
+    if (action === 'finalize' && !body.fileData) {
+      return json(res, 200, { success: false, message: 'Please upload your solution file before submitting.' });
+    }
     const answers = body.answers || {};
     const attempts = open.step_attempts || {};
     const tabSwitches = Math.min(Math.max(Number(body.tabSwitches) || 0, 0), 9999);

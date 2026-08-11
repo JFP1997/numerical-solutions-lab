@@ -10,7 +10,7 @@
 // cleans up every row it created.
 // ============================================================
 import { supabase } from '../lib/db.js';
-import { getSteps, matrixRowEquivalent } from '../lib/solvers.js';
+import { getSteps, matrixRowEquivalent, generateRandomProblem } from '../lib/solvers.js';
 import authHandler from '../api/auth.js';
 import adminHandler from '../api/admin.js';
 import modulesHandler from '../api/modules.js';
@@ -91,8 +91,12 @@ async function main() {
     const prob = { matrixA: r.data.matrixA, vectorB: r.data.vectorB, targetN: r.data.targetN };
     const { n, allOk } = await solveAllSteps(slug, prob);
     ok(allOk, 'all ' + n + ' steps correct on 1st attempt (' + slug + ')');
-    r = await call(modulesHandler, { action: 'finalize', id: SID, method: slug, answers: {}, tabSwitches: TABS });
-    ok(r.data.success && r.data.score === 100, 'finalize ' + slug + ' = 100% (tabSwitches=' + TABS + ')', strip(r.data));
+    // Submission WITHOUT a solution file must be rejected.
+    const noFile = await call(modulesHandler, { action: 'finalize', id: SID, method: slug, answers: {}, tabSwitches: TABS });
+    ok(!noFile.data.success && /upload/i.test(noFile.data.message || ''), 'finalize ' + slug + ' rejected without a solution file');
+    // With a solution file it is accepted and scores 100%.
+    r = await call(modulesHandler, { action: 'finalize', id: SID, method: slug, answers: {}, tabSwitches: TABS, fileData: PNG, oldName: 'solution.png', mimeType: 'image/png' });
+    ok(r.data.success && r.data.score === 100, 'finalize ' + slug + ' = 100% with upload (tabSwitches=' + TABS + ')', strip(r.data));
   }
 
   console.log('\n== 5. FORFEIT via giveup records the partial score ==');
@@ -170,11 +174,24 @@ async function main() {
   ok(matrixRowEquivalent(exactRow, { r0c0: '42', r0c1: '4', r0c2: '0', r0c3: '2', r0B: '28' }, rowKeys) === true, 'non-zero scalar multiple (2x) accepted');
   ok(matrixRowEquivalent(exactRow, zeroRow, rowKeys) === false, 'all-zero row is REJECTED');
 
+  console.log('\n== 12. PROBLEM GENERATOR (exact vs iterative) + SETUP SIGN CHANGE ==');
+  const exP = generateRandomProblem('audit|exact|1', 'exact');
+  const itP = generateRandomProblem('audit|iterative|1', 'iterative');
+  const strictlyDominant = (m) => m.every((row, i) => Math.abs(row[i]) > row.reduce((s, v, j) => s + (j === i ? 0 : Math.abs(v)), 0));
+  ok(strictlyDominant(itP.matrixA), 'iterative matrix is strictly diagonally dominant');
+  ok(!strictlyDominant(exP.matrixA), 'exact matrix is NOT forced to be diagonally dominant');
+  const setup = getSteps('jacobi', itP)[1];
+  ok(Math.abs(Number(setup.eq_r0_x1) - (-itP.matrixA[0][1])) < 1e-9, 'setup coefficients are NEGATED (transposed to the other side)');
+  ok(Math.abs(Number(setup.eq_r0_C) - itP.vectorB[0]) < 1e-9, 'setup constant is b_i');
+
   console.log('\n== CLEANUP ==');
   await supabase.from('accounts').delete().eq('id', SID);
   await supabase.from('accounts').delete().eq('id', 'AUDIT-ADMIN-1');
   await supabase.from('activities').delete().eq('slug', 'audit-quiz');
-  console.log('  cleaned up audit student + admin + activity');
+  // Storage objects are not cascade-deleted — remove them explicitly.
+  const { data: objs } = await supabase.storage.from('lab-files').list(SID);
+  for (const o of (objs || [])) await supabase.storage.from('lab-files').remove([SID + '/' + o.name]);
+  console.log('  cleaned up audit student + admin + activity + storage');
 
   console.log('\n===== RESULT: ' + pass + ' passed, ' + fail + ' failed =====');
   process.exit(fail ? 1 : 0);

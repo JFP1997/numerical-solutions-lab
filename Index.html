@@ -207,6 +207,19 @@
     .isetup .coefs { display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
     .coef { display: inline-flex; flex-direction: column; align-items: center; gap: 2px; }
     .coef small { font-size: 11px; color: var(--muted); }
+
+    /* Rearranged-equation setup for Jacobi / Gauss-Seidel (professional format) */
+    .eqset { display: flex; flex-direction: column; gap: 16px; margin: 10px 0; }
+    .eq-setup { display: flex; align-items: center; justify-content: center; gap: 10px; font-size: 15px; }
+    .eq-lhs { font-weight: 800; font-size: 17px; }
+    .eq-eq { font-size: 18px; font-weight: 700; }
+    .eq-frac { display: inline-flex; flex-direction: column; align-items: center; }
+    .eq-fnum { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; }
+    .eq-fbar { width: 100%; border-top: 2px solid var(--ink); margin: 3px 0; }
+    .eq-fden { padding: 2px 10px; }
+    .eq-setup input.cell { width: 52px; }
+    .eq-setup .cell.reveal { color: var(--danger); }
+    .eqnote { font-size: 12px; color: var(--muted); margin-top: 8px; text-align: center; }
     .nav-row { display: flex; justify-content: space-between; gap: 10px; margin-top: 16px; }
     .upload-panel .filerow { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
     .chip { display: inline-flex; align-items: center; gap: 8px; background: #eff6ff; border: 1px solid #bfdbfe; padding: 6px 12px; border-radius: 999px; font-size: 13px; }
@@ -265,6 +278,10 @@
     .b-err { color: var(--danger); font-size: 12px; font-weight: 700; }
     .jsonpre { background: #0f1424; color: #c9d4f5; border-radius: 10px; padding: 12px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre; }
     .aiprompt { background: #0f1424; color: #c9d4f5; border-radius: 10px; padding: 12px; font-size: 12px; font-family: ui-monospace, Menlo, Consolas, monospace; overflow-x: auto; white-space: pre-wrap; line-height: 1.5; max-height: 360px; overflow-y: auto; }
+    .preview-activity { background: var(--card); border-radius: var(--radius); padding: 12px; border: 1px solid var(--border); }
+    .preview-kicker { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); margin-bottom: 8px; }
+    .preview-activity .vstep { box-shadow: none; }
+    .quiz-step .b-row input, .quiz-step .b-row select { padding: 7px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
 
     #loading { position: fixed; inset: 0; background: rgba(255,255,255,.6); backdrop-filter: blur(2px); display: none; place-items: center; z-index: 50; }
     #loading.show { display: grid; }
@@ -328,6 +345,8 @@
       _adminPass: '',
       _adminData: null,
       _adminTab: 'overview',
+      _actTab: 'catalog',
+      _quizSteps: null,
     };
 
     const META_FALLBACK = {
@@ -845,22 +864,27 @@
       }
       return h + '</tbody></table>';
     }
-    function iterativeSetupGrid(ans, reveal) {
-      let h = '<table class="isetup"><thead><tr><th>Variable</th><th>Constant \\(C\\)</th><th>Divisor \\(a_{ii}\\)</th><th>Other coefficients \\(a_{ij}\\)</th></tr></thead><tbody>';
+    function iterativeSetupEquations(ans, reveal) {
+      // Professional rearranged-equation format:  x_i = [ b_i - (a_ij)x_j ... ] / a_ii
+      // The ( ) coefficients are the values AFTER transposing to the right-hand
+      // side, so each one is the NEGATED original coefficient (-a_ij).
+      const val = (k) => reveal ? esc(reveal[k] ?? '') : esc((ans && ans[k]) || '');
+      const box = (k) => '<input class="cell sm' + (reveal ? ' reveal' : '') + '" data-key="' + k + '" value="' + val(k) + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal">';
+      let h = '<div class="eqset">';
       for (let r = 0; r < 4; r++) {
-        const off = [];
-        for (let j = 0; j < 4; j++) if (j !== r) off.push(j);
-        const val = (k) => reveal ? esc(reveal[k] ?? '') : esc((ans && ans[k]) || '');
-        h += '<tr><td class="v">\\(x_' + (r + 1) + '\\)</td>';
-        h += '<td><input class="cell' + (reveal ? ' reveal' : '') + '" data-key="eq_r' + r + '_C" value="' + val('eq_r' + r + '_C') + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal"></td>';
-        h += '<td><input class="cell' + (reveal ? ' reveal' : '') + '" data-key="eq_r' + r + '_div" value="' + val('eq_r' + r + '_div') + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal"></td>';
-        h += '<td class="coefs">';
-        off.forEach(j => {
-          h += '<span class="coef"><input class="cell sm' + (reveal ? ' reveal' : '') + '" data-key="eq_r' + r + '_x' + j + '" value="' + val('eq_r' + r + '_x' + j) + '" ' + (reveal ? 'readonly ' : '') + 'inputmode="decimal"><small>\\(x_' + (j + 1) + '\\)</small></span>';
-        });
-        h += '</td></tr>';
+        const terms = [];
+        for (let j = 0; j < 4; j++) if (j !== r) terms.push('(' + box('eq_r' + r + '_x' + j) + ')·x<sub>' + (j + 1) + '</sub>');
+        h += '<div class="eq-setup">';
+        h += '<span class="eq-lhs">x<sub>' + (r + 1) + '</sub></span>';
+        h += '<span class="eq-eq">=</span>';
+        h += '<span class="eq-frac">';
+        h += '<span class="eq-fnum">' + box('eq_r' + r + '_C') + (terms.length ? ' − ' + terms.join(' − ') : '') + '</span>';
+        h += '<span class="eq-fbar"></span>';
+        h += '<span class="eq-fden">' + box('eq_r' + r + '_div') + '</span>';
+        h += '</span>';
+        h += '</div>';
       }
-      return h + '</tbody></table>';
+      return h + '</div><div class="eqnote">Enter the constant, the divisor \(a_{ii}\), and each coefficient as it appears after moving it to the right-hand side (sign changed).</div>';
     }
     function inputControl(input, ans, reveal) {
       const val = reveal ? esc(reveal[input.key] ?? '') : esc((ans && ans[input.key]) || '');
@@ -878,7 +902,7 @@
       const ans = S.answers[step.key] || {};
       const reveal = revealed || (S.revealed[step.key] ? S.revealed[step.key] : null);
       if (step.matrix) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + matrixInputGrid(ans, reveal);
-      if (step.setup) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + iterativeSetupGrid(ans, reveal);
+      if (step.setup) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + iterativeSetupEquations(ans, reveal);
       const fields = (step.inputs || []).map(inp => `<label class="field"><span>${inp.label || inp.key}</span>${inputControl(inp, ans, reveal)}</label>`).join('');
       return '<div class="vstep-prompt">' + (step.prompt || '') + '</div><div class="fieldgrid">' + fields + '</div>';
     }
@@ -972,11 +996,11 @@
             <input type="file" id="fileInput" accept=".pdf,image/*" onchange="onFileSelected(this)">
             <div id="fileChip"></div>
           </div>
-          <p class="muted" style="font-size:12px;margin-top:8px">PDF, PNG, JPG, GIF, WEBP — up to 10&nbsp;MB. Optional.</p>
+          <p class="muted" style="font-size:12px;margin-top:8px">PDF, PNG, JPG, GIF, WEBP — up to 10&nbsp;MB. <b>Required before you can submit.</b></p>
         </section>` : `
         <section class="upload-panel locked">
           <h3>Upload your solution <span class="muted">(PDF or images only)</span></h3>
-          <p class="muted" style="font-size:13px">🔒 The upload unlocks after you complete all steps (or the timer runs out).</p>
+          <p class="muted" style="font-size:13px">🔒 The upload unlocks after you complete all steps (or the timer runs out). A solution file is required to submit.</p>
         </section>`;
 
       const actions = `
@@ -1255,6 +1279,7 @@
     // ---------- Submit ----------
     function submitLab() {
       if (!canSubmit()) return toast('Complete all steps first (or wait for the timer).');
+      if (!S.pendingFile) return toast('Upload your solution file before submitting.');
       if (!confirm('Submit your work now? Your current score will be recorded and this attempt will be closed.')) return;
       setLoading(true);
       const f = S.pendingFile;
@@ -1615,10 +1640,22 @@
     }
 
     // ---- Activities panel ----
+    function setActTab(t) { S._actTab = t; renderAdmin(); }
+
     function adminActivitiesPanel() {
       const acts = (S._adminData.activities || []).slice().sort((a, b) => a.sort_order - b.sort_order);
+      const tab = S._actTab || 'catalog';
+      return `
+        <div class="admin-tabs">
+          <button class="admin-tab ${tab === 'catalog' ? 'active' : ''}" onclick="setActTab('catalog')">📚 Catalog (${acts.length})</button>
+          <button class="admin-tab ${tab === 'builder' ? 'active' : ''}" onclick="setActTab('builder')">🛠 Builder &amp; Preview</button>
+        </div>
+        ${tab === 'catalog' ? activityCatalogHTML(acts) : addActivityForm()}`;
+    }
+
+    function activityCatalogHTML(acts) {
       let listHTML = '<h3 style="margin:6px 0 8px">Activity Catalog (' + acts.length + ')</h3>';
-      if (!acts.length) listHTML += '<p class="muted">No activities yet. Add one below.</p>';
+      if (!acts.length) listHTML += '<p class="muted">No activities yet. Open the Builder to create one.</p>';
       else {
         listHTML += '<div class="tablewrap"><table class="datatable"><thead><tr><th>Order</th><th>Activity</th><th>Kind</th><th>Steps</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
         acts.forEach(a => {
@@ -1626,13 +1663,14 @@
           listHTML += '<tr><td>' + a.sort_order + '</td><td><b>' + esc(a.icon) + ' ' + esc(a.title) + '</b><br><span class="muted" style="font-size:12px">' + esc(a.slug) + '</span></td>' +
             '<td>' + (a.kind === 'quiz' ? 'Quiz' : 'Linear System') + '</td><td>' + nSteps + '</td>' +
             '<td>' + (a.status === 'active' ? '✅ active' : '⛔ archived') + '</td>' +
-            '<td>' + (a.status === 'active'
+            '<td><button class="btn ghost sm" onclick="adminPreviewActivity(\'' + a.slug + '\')">👁 Preview</button> ' +
+            (a.status === 'active'
               ? '<button class="btn ghost sm" onclick="adminArchive(\'' + a.slug + '\')">Archive</button>'
               : '<button class="btn ghost sm" onclick="adminArchive(\'' + a.slug + '\', true)">Restore</button>') + '</td></tr>';
         });
         listHTML += '</tbody></table></div>';
       }
-      return listHTML + addActivityForm();
+      return listHTML;
     }
 
     const AI_PROMPT = `You are an activity author for the "Numerical Solutions Laboratory" LMS. Create ONE activity definition as a SINGLE JSON object with NO extra text, code fences, or markdown.
@@ -1655,23 +1693,39 @@ Return the JSON now.`;
         <h3 style="margin:18px 0 8px">Add / Edit Activity</h3>
         <div class="builder">
           <div class="b-panel">
-            <h4>Activity details</h4>
+            <h4>Step 1 — Quick start (easiest)</h4>
+            <div class="b-field"><span>Linear-system method (copy a built-in activity, then rename it)</span>
+              <div class="b-row">
+                <select id="qkSolver" style="flex:1">
+                  <option value="">— choose a method —</option>
+                  <option value="cramers">Cramer's Rule</option>
+                  <option value="gaussian">Gaussian Elimination</option>
+                  <option value="gaussjordan">Gauss-Jordan Elimination</option>
+                  <option value="jacobi">Jacobi Iteration</option>
+                  <option value="seidel">Gauss-Seidel Iteration</option>
+                </select>
+                <button class="btn primary sm" onclick="quickLoadSolver()">↧ Load &amp; rename</button>
+              </div>
+            </div>
+            <div class="b-field"><span>Quiz (guided builder — no JSON needed)</span>
+              <button class="btn ghost sm" onclick="quizReset()">🛠 Open guided quiz builder</button>
+            </div>
+            <div id="quizBuilder"></div>
+
+            <h4 style="margin-top:16px">Step 2 — Details</h4>
             <div class="b-row"><div class="b-field" style="flex:1"><span>Title</span><input id="actTitle" placeholder="e.g. Matrix Basics Quiz"></div></div>
-            <div class="b-row"><div class="b-field" style="flex:1"><span>Slug (url key, lowercase)</span><input id="actSlug" placeholder="matrix-basics"></div></div>
+            <div class="b-row"><div class="b-field" style="flex:1"><span>Slug (url key, lowercase)</span><input id="actSlug" placeholder="e.g. matrix-basics"></div></div>
             <div class="b-row"><div class="b-field" style="flex:1"><span>Description</span><input id="actDesc" placeholder="Short description shown on cards"></div></div>
             <div class="b-row">
               <div class="b-field"><span>Icon</span><input id="actIcon" placeholder="▸" value="▸" style="width:70px"></div>
               <div class="b-field"><span>Color</span><input id="actColor" type="color" value="#4f46e5" style="width:70px;padding:2px"></div>
               <div class="b-field"><span>Kind</span><select id="actKind"><option value="linear-system">Linear System</option><option value="quiz">Quiz</option></select></div>
+              <div class="b-field"><span>Time (min)</span><input id="qkTime" type="number" value="20" min="1" style="width:80px"></div>
+              <div class="b-field"><span>Attempts</span><input id="qkLimit" type="number" value="3" min="1" style="width:80px"></div>
             </div>
-            <div class="b-field"><span>Load a template (then edit the JSON)</span>
-              <select id="actTemplate" onchange="loadActivityTemplate(this.value)">
-                <option value="">— choose a template —</option>
-                <option value="linear">Linear system (Cramer's)</option>
-                <option value="quiz">Quiz (Q&A)</option>
-              </select>
-            </div>
-            <div class="b-field"><span>Definition JSON <span class="muted">(see ACTIVITY-SCHEMA.md)</span></span>
+
+            <h4 style="margin-top:16px">Step 3 — Definition JSON <span class="muted">(auto-filled; edit for fine control)</span></h4>
+            <div class="b-field">
               <textarea id="actDef" spellcheck="false"></textarea>
             </div>
             <div class="b-row">
@@ -1681,19 +1735,26 @@ Return the JSON now.`;
             </div>
             <div class="b-row" style="margin-top:10px">
               <button class="btn ghost sm" onclick="copyActivityPrompt()">📋 Copy AI prompt</button>
+              <button class="btn ghost sm" onclick="loadActivityTemplate('linear')">Template: Cramer's</button>
+              <button class="btn ghost sm" onclick="loadActivityTemplate('quiz')">Template: Quiz</button>
             </div>
-            <p class="muted" style="font-size:12px;margin-top:8px">Use the <b>AI prompt</b> to ask Gemini / ChatGPT to generate a definition, then paste the JSON above.</p>
+            <p class="muted" style="font-size:12px;margin-top:8px"><b>Easiest path:</b> pick a method in Step 1 (or open the quiz builder) → edit the Title/Slug → <b>👁 Preview</b> to check it → <b>Save Activity</b>. Advanced users can paste an AI-generated definition into Step 3.</p>
           </div>
           <div class="b-panel">
+            <h4>Preview (student view)</h4>
+            <div class="b-row" style="margin-bottom:10px">
+              <button class="btn primary sm" onclick="openActivityPreview()">👁 Preview full screen</button>
+            </div>
+            <div id="actPreview"></div>
+            <hr style="border:none;border-top:1px dashed var(--border);margin:16px 0">
             <h4>How it works</h4>
-            <p class="muted" style="font-size:13px;line-height:1.6">Each activity is a JSON definition. Two kinds are supported:
+            <p class="muted" style="font-size:13px;line-height:1.6">Each activity is a JSON definition. Two kinds:
               <ul style="font-size:13px;padding-left:18px;margin:8px 0;line-height:1.7">
-                <li><b>Linear System</b> — a random 4×4 system (unique per student ID); 3 attempts per step (100 / 75 / 60 %, 0 on 3rd fail); correct answer revealed after the 3rd wrong attempt.</li>
+                <li><b>Linear System</b> — a random 4×4 system (the same matrix is shared by Cramer's / Gaussian / Gauss-Jordan; Jacobi / Gauss-Seidel get their own strictly diagonally-dominant matrix). 3 attempts per step (100 / 75 / 60 %, 0 on 3rd fail).</li>
                 <li><b>Quiz</b> — static step-by-step questions with numbers, text, or multiple choice.</li>
               </ul>
             </p>
-            <p class="muted" style="font-size:13px;line-height:1.6">Every module has a <b>20-minute countdown</b> (configurable). Leaving, refreshing, or logging out mid-module <b>forfeits the attempt</b> — the accumulated score is recorded and there is no resume. Uploads are PDF/images only.</p>
-            <div id="actPreview"></div>
+            <p class="muted" style="font-size:13px;line-height:1.6">Every module has a <b>20-minute countdown</b> (configurable). Leaving, refreshing, or logging out mid-module <b>forfeits the attempt</b> — the accumulated score is recorded and there is no resume. A solution file (PDF / image) is <b>required</b> before submitting.</p>
           </div>
         </div>`;
     }
@@ -1755,7 +1816,7 @@ Return the JSON now.`;
       const n = (def.steps && def.steps.length) || 0;
       const kind = def.kind || '?';
       if (st) { st.className = 'b-ok'; st.textContent = '✓ Valid JSON — ' + kind + ' · ' + n + ' steps'; }
-      if (prev) prev.innerHTML = '<div class="jsonpre">' + esc(JSON.stringify(def, null, 2).slice(0, 1400)) + (JSON.stringify(def).length > 1400 ? '…' : '') + '</div>';
+      if (prev) prev.innerHTML = renderActivityPreview(def);
       return def;
     }
     function adminAddActivity() {
@@ -1781,6 +1842,183 @@ Return the JSON now.`;
         .withSuccessHandler(res => { setLoading(false); if (res.success) { toast('Updated.'); refreshAdmin(); } else toast(res.message || 'Update failed.'); })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
         .adminArchiveActivity(S._adminUser, S._adminPass, slug, !restore);
+    }
+
+    // ============================================================
+    // Activity preview (student-facing) — shown before saving/deploying.
+    // ============================================================
+    function renderActivityPreview(def) {
+      if (!def || typeof def !== 'object' || !Array.isArray(def.steps) || !def.steps.length) {
+        return '<p class="muted">No steps yet — build or paste a definition first.</p>';
+      }
+      const steps = def.steps.slice().sort((a, b) => Number(a.key) - Number(b.key));
+      const cfg = def.config || {};
+      let h = '<div class="preview-activity">';
+      h += '<div class="preview-kicker">' + (def.kind === 'quiz' ? 'Quiz' : 'Linear System · ' + (def.solver || '?')) +
+        ' · ' + steps.length + ' steps · ' + (cfg.attemptLimit || 3) + ' attempts/step · ' + (cfg.timeLimitMinutes || 20) + ' min</div>';
+      if (def.instructions) h += '<div class="instructions">' + def.instructions + '</div>';
+      h += '<div class="vsteps">';
+      steps.forEach(s => {
+        h += '<div class="vstep active"><div class="vstep-head"><span class="vstep-badge">' + s.key + '</span>' +
+          '<span class="vstep-title">Step ' + s.key + ' — ' + (s.title || '') + '</span>' +
+          '<span class="vstep-status">preview</span></div>';
+        h += '<div class="vstep-body">' + previewStepBody(s) + '</div></div>';
+      });
+      return h + '</div></div>';
+    }
+
+    function previewStepBody(step) {
+      let body = '<div class="vstep-prompt">' + (step.prompt || '') + '</div>';
+      if (step.matrix) return body + matrixInputGrid({}, null);
+      if (step.setup) return body + iterativeSetupEquations({}, null);
+      const fields = (step.inputs || []).map(inp => {
+        let ctrl;
+        if (inp.type === 'choice') {
+          const opts = (inp.options || []).map(o => '<option>' + esc(o) + '</option>').join('');
+          ctrl = '<select disabled><option value="">— select —</option>' + opts + '</select>';
+        } else ctrl = '<input disabled placeholder="answer">';
+        return '<label class="field"><span>' + (inp.label || inp.key) + '</span>' + ctrl + '</label>';
+      }).join('');
+      return body + '<div class="fieldgrid">' + fields + '</div>';
+    }
+
+    function openActivityPreview(def) {
+      const d = def || parseActivityDef();
+      if (!d || d.__err) return toast('Fix the JSON errors first.');
+      let ov = document.getElementById('previewModal');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'previewModal';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,20,40,.55);z-index:80;display:grid;place-items:center;padding:20px;';
+        ov.innerHTML = '<div style="background:#eef1f8;border-radius:16px;max-width:900px;width:100%;max-height:92vh;overflow:auto;padding:18px;box-shadow:0 20px 60px rgba(0,0,0,.4)">' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><h3 style="flex:1;margin:0">Activity preview — student view</h3>' +
+          '<button class="btn ghost sm" onclick="closeActivityPreview()">✕ Close</button></div><div id="previewBody"></div></div>';
+        document.body.appendChild(ov);
+      }
+      document.getElementById('previewBody').innerHTML = renderActivityPreview(d);
+      ov.style.display = 'grid';
+      typeset();
+    }
+    function closeActivityPreview() {
+      const o = document.getElementById('previewModal');
+      if (o) o.style.display = 'none';
+    }
+
+    // Preview any catalog activity from its stored definition.
+    function adminPreviewActivity(slug) {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => { setLoading(false); if (res && res.success) openActivityPreview(res.activity.definition); else toast((res && res.message) || 'Could not load activity.'); })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .getActivityDefinition(slug);
+    }
+
+    // ---- Quick builder: copy a built-in linear-system method, then rename ----
+    function quickLoadSolver() {
+      const solver = document.getElementById('qkSolver').value;
+      if (!solver) return toast('Choose a method first.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success && res.activity) {
+            const a = res.activity;
+            document.getElementById('actDef').value = JSON.stringify(a.definition || {}, null, 2);
+            document.getElementById('actTitle').value = a.title || '';
+            document.getElementById('actDesc').value = a.description || '';
+            document.getElementById('actIcon').value = a.icon || '▸';
+            document.getElementById('actColor').value = a.color || '#4f46e5';
+            document.getElementById('actKind').value = 'linear-system';
+            const slugEl = document.getElementById('actSlug');
+            slugEl.value = '';
+            slugEl.placeholder = a.slug + '-copy';
+            toast('Loaded "' + a.title + '" — set a new slug, then Preview / Save.');
+            validateActivityJSON();
+          } else toast((res && res.message) || 'Could not load that method.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .getActivityDefinition(solver);
+    }
+
+    // ---- Guided quiz builder (no JSON needed) ----
+    function quizReset() {
+      S._quizSteps = [{ title: '', prompt: '', inputs: [{ key: '', label: '', type: 'number', expected: '', tolerance: '0.05' }] }];
+      quizRenderBuilder();
+      const el = document.getElementById('quizBuilder');
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    }
+    function quizRenderBuilder() {
+      const el = document.getElementById('quizBuilder');
+      if (!el) return;
+      if (!S._quizSteps) S._quizSteps = [];
+      const steps = S._quizSteps;
+      let h = '<div class="b-panel" style="grid-column:1/-1;margin-top:6px">';
+      h += '<h4>Quiz builder — add steps, then "Generate JSON"</h4>';
+      if (!steps.length) h += '<p class="muted" style="font-size:12px">No steps yet.</p>';
+      steps.forEach((st, i) => {
+        h += '<div class="quiz-step" style="border:1px solid var(--border);border-radius:10px;padding:10px;margin-bottom:8px">';
+        h += '<div class="b-row"><div class="b-field" style="flex:1"><span>Step ' + (i + 1) + ' title</span><input oninput="quizStep(' + i + ',\'title\',this.value)" value="' + esc(st.title) + '"></div>';
+        h += '<div class="b-field" style="flex:2"><span>Prompt / question</span><input oninput="quizStep(' + i + ',\'prompt\',this.value)" value="' + esc(st.prompt) + '"></div>';
+        h += '<button class="btn danger sm" style="align-self:flex-end" onclick="quizDelStep(' + i + ')">✕ step</button></div>';
+        (st.inputs || []).forEach((inp, k) => {
+          h += '<div class="b-row" style="align-items:center">';
+          h += '<input placeholder="Key" value="' + esc(inp.key) + '" oninput="quizInput(' + i + ',' + k + ',\'key\',this.value)" style="width:90px">';
+          h += '<input placeholder="Label" value="' + esc(inp.label) + '" oninput="quizInput(' + i + ',' + k + ',\'label\',this.value)" style="flex:1;min-width:90px">';
+          h += '<select onchange="quizInput(' + i + ',' + k + ',\'type\',this.value)">' +
+            '<option value="number"' + (inp.type === 'number' ? ' selected' : '') + '>number</option>' +
+            '<option value="text"' + (inp.type === 'text' ? ' selected' : '') + '>text</option>' +
+            '<option value="choice"' + (inp.type === 'choice' ? ' selected' : '') + '>choice</option></select>';
+          h += '<input placeholder="Expected" value="' + esc(inp.expected) + '" oninput="quizInput(' + i + ',' + k + ',\'expected\',this.value)" style="width:110px">';
+          if (inp.type === 'number') h += '<input placeholder="Tolerance" value="' + esc(inp.tolerance) + '" oninput="quizInput(' + i + ',' + k + ',\'tolerance\',this.value)" style="width:80px">';
+          if (inp.type === 'choice') h += '<input placeholder="Options (comma)" value="' + esc((inp.options || []).join(', ')) + '" oninput="quizInput(' + i + ',' + k + ',\'options\',this.value)" style="flex:1;min-width:140px">';
+          h += '<button class="btn danger sm" onclick="quizDelInput(' + i + ',' + k + ')">✕</button></div>';
+        });
+        h += '<button class="btn ghost sm" onclick="quizAddInput(' + i + ')">+ input</button>';
+        h += '</div>';
+      });
+      h += '<div class="b-row"><button class="btn ghost sm" onclick="quizAddStep()">+ Add step</button>';
+      h += '<button class="btn primary sm" onclick="quizGenerateJSON()">⚙ Generate JSON → preview</button></div></div>';
+      el.innerHTML = h;
+    }
+    function quizStep(i, k, v) { if (S._quizSteps[i]) S._quizSteps[i][k] = v; }
+    function quizInput(i, k, key, v) {
+      const inp = S._quizSteps[i] && S._quizSteps[i].inputs[k];
+      if (!inp) return;
+      if (key === 'options') inp.options = String(v).split(',').map(s => s.trim()).filter(Boolean);
+      else inp[key] = v;
+      quizRenderBuilder();
+    }
+    function quizAddStep() { S._quizSteps.push({ title: '', prompt: '', inputs: [{ key: '', label: '', type: 'number', expected: '', tolerance: '0.05' }] }); quizRenderBuilder(); }
+    function quizDelStep(i) { S._quizSteps.splice(i, 1); quizRenderBuilder(); }
+    function quizAddInput(i) { S._quizSteps[i].inputs.push({ key: '', label: '', type: 'number', expected: '', tolerance: '0.05' }); quizRenderBuilder(); }
+    function quizDelInput(i, k) { S._quizSteps[i].inputs.splice(k, 1); quizRenderBuilder(); }
+    function quizGenerateJSON() {
+      const limit = Number((document.getElementById('qkLimit') || {}).value) || 3;
+      const time = Number((document.getElementById('qkTime') || {}).value) || 20;
+      const steps = (S._quizSteps || []).map((st, i) => ({
+        key: i + 1,
+        title: st.title || ('Step ' + (i + 1)),
+        prompt: st.prompt || '',
+        inputs: (st.inputs || []).map(inp => {
+          const o = { key: inp.key || ('q' + (i + 1) + '_' + (i + 1)), label: inp.label || inp.key };
+          o.type = inp.type || 'number';
+          o.expected = inp.expected || '';
+          if (o.type === 'number') o.tolerance = Number(inp.tolerance) || 0.05;
+          if (o.type === 'choice') o.options = (inp.options || []).slice();
+          return o;
+        }).filter(inp => inp.label),
+      })).filter(st => st.title && st.inputs.length);
+      if (!steps.length) return toast('Add at least one step with inputs first.');
+      const def = {
+        schemaVersion: 1, kind: 'quiz',
+        config: { attemptLimit: limit, attemptGrades: [100, 75, 60], timeLimitMinutes: time },
+        instructions: 'Answer each question. Choose the best option or type the value.',
+        steps,
+      };
+      document.getElementById('actDef').value = JSON.stringify(def, null, 2);
+      document.getElementById('actKind').value = 'quiz';
+      toast('Quiz JSON generated — edit title/slug, Preview, then Save.');
+      validateActivityJSON();
     }
 
     // ---- Admin actions (username + password) ----
