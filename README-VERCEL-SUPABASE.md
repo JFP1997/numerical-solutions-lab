@@ -198,6 +198,82 @@ are needed.
 | `startModule(id, slug)` | `POST /api/modules {action:'start'}` |
 | `validateMethodStep` / `validateAllSteps` | `POST /api/modules {action:'validate'}` |
 | `finalizeLab` / `giveUpLab` | `POST /api/modules {action:'finalize'/'giveup'}` |
+
+---
+
+## 6) What changed (2026-08-11)
+
+### Admin login + plain-text password
+- The instructor portal no longer uses a salted hash for staff. Staff/admin
+  passwords are stored **in plaintext** in the new `accounts.password_plain`
+  column so you can read them directly in the Supabase table (and they show in
+  the portal → Students → **Password** column for admin rows).
+- Students are unchanged — they still use salted SHA-256 hashes.
+- **Apply:** `npm run db:migrate` (applies migration `0004`), then
+  `npm run db:seed` to backfill the seeded admin (`adminjhundel`) with its
+  plain password. Existing admins added via the portal now also require/save a
+  password.
+
+### Uploads are visible on the admin portal
+- Solutions upload to the **public** `lab-files` Supabase storage bucket
+  (path `{student_id}/{slug}_{ts}.{ext}`) and the URL is saved on `scores` /
+  `attempts`.
+- The admin portal now renders **Recent Submissions** with a real header row and
+  a clickable **📎 View file** link, plus an **Attempt Log** table.
+- ⚠️ Make sure the `lab-files` bucket is **Public** in the Supabase dashboard,
+  otherwise the links return 403.
+
+### Anti-cheat tab-switch counter
+- Every time a student switches tabs / leaves the window during an attempt, the
+  counter increments (`attempts.tab_switches`, also copied to `scores`).
+- The student sees a live **⚠ Tab switches** badge in the module top bar; the
+  instructor sees the count in **Recent Submissions** and **Attempt Log**.
+
+### No "continue" — leaving forfeits the attempt
+- A student can no longer resume an unfinished module. Leaving, refreshing, or
+  logging out **forfeits** the attempt: the accumulated step score is computed
+  and recorded, and the attempt is closed (`giveup` via `beforeunload` beacon +
+  `logout`/navigation).
+- The server also forfeits any leftover `in-progress` attempt when the module is
+  next started, so there is never a resume path. An admin can still reset a
+  module to allow a retake.
+
+### Elimination formula bar (Gaussian / Gauss-Jordan)
+- A sticky **formula bar** now appears on the right side of the workspace for
+  `gaussian` and `gaussjordan`. It restates the elimination method and reveals
+  the correct row operations for the student's actual problem as attempts are
+  used: 0 attempts → general method; 1 attempt → the exact
+  `Rᵢ ← m·Rₚ − n·Rᵢ` operations with numbers; 2 attempts → the correct resulting
+  matrix rows. The 3rd failed attempt keeps the built-in full reveal.
+
+## 7) Audit run (2026-08-11) — all 5 modules + both portals verified
+
+An end-to-end audit harness (`scripts/e2e-audit.js`, run with
+`npm run db:audit`) exercised every activity and both portals against the real
+backend: register → admin approve → login → solve **cramers, gaussian,
+gaussjordan, jacobi, seidel** (all steps correct on 1st attempt = 100 %) →
+finalize → forfeit (partial score) → no-resume → upload → admin actions → tab
+switches. **47/47 checks pass.**
+
+Fixes + improvements found during the audit:
+- **Critical grading fix:** an all-zero matrix row was accepted as a "scalar
+  multiple" of any non-zero row (students could type zeros and get 100 %).
+  `matrixRowEquivalent` now rejects a zero row unless the expected row is also
+  zero. Fixed in `lib/solvers.js` (live engine) and `Code.gs` (legacy parity).
+- **Uploads were broken:** the `lab-files` storage bucket did not exist, so every
+  upload silently returned `No File Uploaded`. The bucket is now auto-created
+  (public) by `npm run db:seed` (service-role Storage API), and uploads were
+  verified returning a public URL (HTTP 200).
+- **`vercel dev` recursion:** `package.json` had `dev`/`start` scripts pointing
+  back at `vercel dev` (Vercel refuses). Removed them; run `vercel dev`
+  directly. If `.env.local` isn't picked up in dev, load it into the shell
+  session first (or rely on `npm run db:*` which use `--env-file`).
+- **Step reveal:** future steps are now genuinely locked (only the current step
+  is shown) and unlock sequentially, matching the "reveal step X+1" hint.
+- **Student results** now show the recorded **tab-switch count**.
+- **Forfeit & Exit** button in the module top bar (explicit leave → forfeit).
+- **CSV export** (Accounts / Submissions / Attempts) in the instructor portal.
+- **`npm run db:audit`** re-runs the full E2E check at any time.
 | `getAdminData(pin)` | `POST /api/admin {action:'data'}` |
 | `adminApprove/adminAddAccount/adminResetPassword/adminResetModule` | `POST /api/admin` |
 | `adminListActivities` | `POST /api/admin {action:'listactivities'}` |

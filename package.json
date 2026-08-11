@@ -4,14 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "vercel dev",
-    "start": "vercel dev",
     "deploy": "vercel --prod",
     "login:vercel": "vercel login",
     "login:supabase": "supabase login",
     "link": "vercel link",
     "db:migrate": "supabase db push",
     "db:seed": "node scripts/seed-activities.js",
+    "db:audit": "node --env-file=.env.local scripts/e2e-audit.js",
     "setup": "powershell -ExecutionPolicy Bypass -File scripts/connect.ps1"
   },
   "dependencies": {

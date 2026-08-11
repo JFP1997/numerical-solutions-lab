@@ -1,5 +1,5 @@
 // /api/admin — instructor portal (username + password)
-import { supabase, json, envReady, makeSalt, hashPassword, verifyPassword, MIN_PASSWORD_LEN } from '../lib/db.js';
+import { supabase, json, envReady, makeSalt, hashPassword, MIN_PASSWORD_LEN } from '../lib/db.js';
 
 async function adminGate(body) {
   const username = String(body.username || '').trim();
@@ -9,7 +9,10 @@ async function adminGate(body) {
     .from('accounts').select('*').eq('id', username).eq('role', 'admin').maybeSingle();
   if (!acct) return { ok: false, message: 'Invalid username or password.' };
   if (acct.status !== 'approved') return { ok: false, message: 'This admin account is not active.' };
-  if (!verifyPassword(password, acct.password_salt, acct.password_hash)) {
+  // Staff/admin passwords are stored in PLAINTEXT (password_plain) so the
+  // instructor can read them straight from the Supabase table / portal.
+  // Students keep salted SHA-256 hashes — this gate only handles admins.
+  if (String(password) !== String(acct.password_plain || '')) {
     return { ok: false, message: 'Invalid username or password.' };
   }
   return { ok: true, name: `${acct.first_name} ${acct.last_name}`.trim() || username };
@@ -24,11 +27,12 @@ async function buildAdminPayload() {
   const { data: progress } = await supabase.from('activity_progress').select('*').order('student_id');
   const list = accounts || [];
   return {
-    accounts: list.map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash]),
-    pending: list.filter((a) => a.status === 'pending').map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash]),
-    scores: (scores || []).map((s) => [s.created_at, s.student_id, s.last_name, s.first_name, s.method, s.score, s.file_url]),
+    // 11th field (index 10) = password_plain — the RAW staff/admin password.
+    accounts: list.map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash, a.password_plain]),
+    pending: list.filter((a) => a.status === 'pending').map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash, a.password_plain]),
+    scores: (scores || []).map((s) => [s.created_at, s.student_id, s.last_name, s.first_name, s.method, s.score, s.file_url, s.tab_switches]),
     status: (status || []).map((s) => [s.student_id, s.name, s.cramers, s.gaussian, s.gaussjordan, s.jacobi, s.seidel]),
-    attempts: (attempts || []).map((a) => [a.student_id, a.method, a.matrix_a, a.vector_b, a.target_n, a.status, a.started_at, a.finished_at, a.score, a.file_url, a.step_attempts, a.submitted_answers]),
+    attempts: (attempts || []).map((a) => [a.student_id, a.method, a.matrix_a, a.vector_b, a.target_n, a.status, a.started_at, a.finished_at, a.score, a.file_url, a.step_attempts, a.submitted_answers, a.tab_switches]),
     activities: (activities || []).map((a) => ({ slug: a.slug, title: a.title, description: a.description, icon: a.icon, color: a.color, kind: a.kind, status: a.status, sort_order: a.sort_order, definition: a.definition, created_at: a.created_at })),
     progress: (progress || []).map((p) => [p.student_id, p.activity, p.status, p.score, p.updated_at, p.attempt_count]),
   };
@@ -80,13 +84,18 @@ export default async function handler(req, res) {
     if (role === 'student' && pwd.length < MIN_PASSWORD_LEN) {
       return json(res, 400, { success: false, message: `Student needs a password of at least ${MIN_PASSWORD_LEN} characters.` });
     }
+    if (role === 'admin' && !pwd) {
+      return json(res, 400, { success: false, message: 'Admins need a password too.' });
+    }
     const { data: existing } = await supabase.from('accounts').select('id').eq('id', id).maybeSingle();
     if (existing) return json(res, 400, { success: false, message: 'That ID is already taken.' });
+    // Students: salted SHA-256.  Admins: plain text (password_plain) — readable in the table/portal.
     const salt = role === 'student' ? makeSalt() : '';
     const hash = role === 'student' ? hashPassword(pwd, salt) : '';
+    const password_plain = role === 'admin' ? pwd : '';
     const { error } = await supabase.from('accounts').insert({
       id, first_name: f, last_name: l, email: body.email || '', role,
-      status: 'approved', approved_at: new Date().toISOString(), password_salt: salt, password_hash: hash,
+      status: 'approved', approved_at: new Date().toISOString(), password_salt: salt, password_hash: hash, password_plain,
     });
     if (!error && role === 'student') {
       await supabase.from('module_status').insert({ student_id: id, name: `${l}, ${f}` });
@@ -94,15 +103,22 @@ export default async function handler(req, res) {
     return json(res, error ? 500 : 200, { success: !error, message: error ? error.message : undefined });
   }
 
-  // RESET PASSWORD (stored hashed).
+  // RESET PASSWORD.  Students: stored hashed.  Admins: stored plain (password_plain).
   if (action === 'resetpwd') {
     const pwd = String(body.password || '');
     if (pwd.length < MIN_PASSWORD_LEN) return json(res, 400, { success: false, message: `Password must be at least ${MIN_PASSWORD_LEN} characters.` });
-    const salt = makeSalt();
-    const hash = hashPassword(pwd, salt);
-    const { error } = await supabase.from('accounts')
-      .update({ password_salt: salt, password_hash: hash })
-      .eq('id', String(body.id || '').trim());
+    const id = String(body.id || '').trim();
+    const { data: acct } = await supabase.from('accounts').select('role').eq('id', id).maybeSingle();
+    let error = null;
+    if (acct && acct.role === 'admin') {
+      const r = await supabase.from('accounts').update({ password_plain: pwd }).eq('id', id);
+      error = r.error;
+    } else {
+      const salt = makeSalt();
+      const hash = hashPassword(pwd, salt);
+      const r = await supabase.from('accounts').update({ password_salt: salt, password_hash: hash }).eq('id', id);
+      error = r.error;
+    }
     return json(res, error ? 500 : 200, { success: !error, message: error ? error.message : undefined });
   }
 

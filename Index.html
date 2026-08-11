@@ -86,7 +86,31 @@
     .lms-main { max-width: 980px; margin: 0 auto; padding: 24px 16px 72px; }
     .timerbox { display: inline-flex; align-items: center; gap: 6px; background: #f1f5ff; border: 1px solid #c7d2fe; color: var(--primary); font-weight: 800; font-size: 14px; padding: 6px 12px; border-radius: 999px; font-variant-numeric: tabular-nums; }
     .timerbox.urgent { background: #fef2f2; border-color: #fecaca; color: var(--danger); animation: pulse 1s infinite; }
+    .timerbox.warn { background: #fef3c7; border-color: #fde68a; color: #92400e; }
     @keyframes pulse { 50% { opacity: .6; } }
+
+    /* Elimination formula bar (Gaussian / Gauss-Jordan) */
+    .act-layout { display: flex; gap: 18px; align-items: flex-start; }
+    .act-main { flex: 1; min-width: 0; }
+    .formula-bar { width: 300px; flex-shrink: 0; background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); border: 1px solid #dbe2ff; position: sticky; top: 74px; max-height: calc(100vh - 92px); overflow-y: auto; }
+    .fb-head { padding: 12px 14px; font-weight: 800; font-size: 14px; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); border-radius: var(--radius) var(--radius) 0 0; }
+    .fb-body { padding: 12px 14px; font-size: 13px; line-height: 1.55; }
+    .fb-sec-title { font-size: 11px; text-transform: uppercase; letter-spacing: .4px; color: var(--muted); font-weight: 800; margin: 6px 0 4px; }
+    .fb-method { color: var(--ink); }
+    .fb-op { background: #eef2ff; border: 1px solid #c7d2fe; border-radius: 8px; padding: 8px 10px; margin: 6px 0; font-size: 13px; }
+    .fb-op b { color: var(--primary); }
+    .fb-step { border-top: 1px dashed var(--border); padding: 9px 0 4px; }
+    .fb-step-title { font-weight: 800; font-size: 13px; margin-bottom: 4px; }
+    .fb-note { color: var(--muted); font-size: 12px; }
+    .fb-reveal { background: #fef2f2; border: 1px solid #fecaca; border-radius: 8px; padding: 6px 9px; margin: 4px 0; font-size: 12px; color: #991b1b; font-family: ui-monospace, Menlo, Consolas, monospace; }
+    .fb-answer { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 6px 9px; margin: 4px 0; font-size: 12px; color: var(--success); font-weight: 700; }
+    .fb-mat { margin: 4px auto; }
+    .fb-hint { color: var(--warn); font-size: 12px; }
+
+    @media (max-width: 900px) {
+      .act-layout { flex-direction: column; }
+      .formula-bar { width: 100%; position: static; max-height: none; }
+    }
 
     /* Auth */
     .auth-wrap { min-height: 100vh; display: grid; place-items: center; padding: 24px 16px; }
@@ -299,6 +323,7 @@
       timeLimitMinutes: 20,
       timerExpired: false,
       timerInterval: null,
+      tabSwitches: 0,
       _adminUser: '',
       _adminPass: '',
       _adminData: null,
@@ -386,7 +411,10 @@
       return S.view === 'activity';
     }
     function go(view) {
-      if (inLockedModule() && view !== 'activity') { toast('Finish your current module first.'); return; }
+      if (inLockedModule() && view !== 'activity') {
+        // Leaving an open module forfeits it and records the accumulated score.
+        forfeitAttempt();
+      }
       toggleSide(false);
       setView(view);
     }
@@ -470,9 +498,9 @@
             <form onsubmit="event.preventDefault(); ${staff ? 'staffLogin()' : 'tryLogin()'}">
               ${staff ? `
                 <label>Username</label>
-                <input id="staffUser" autocomplete="username" placeholder="adminjhundel">
+                <input id="staffUser" autocomplete="username">
                 <label>Password</label>
-                <input id="staffPwd" type="password" autocomplete="current-password" placeholder="••••••">
+                <input id="staffPwd" type="password" autocomplete="current-password">
               ` : `
                 <label>Student ID Number</label>
                 <input id="loginId" placeholder="01-2526-123456" autocomplete="off">
@@ -618,9 +646,11 @@
 
     function logout() {
       stopTimer();
+      // Leaving mid-module forfeits the attempt so the accumulated score is recorded.
+      if (S.view === 'activity' && S.activity && S.student) forfeitAttempt();
       try { localStorage.removeItem('numsol_id'); } catch (e) {}
       S.student = null; S.activity = null; S.problem = null; S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.revealed = {}; S.stepAttempts = {};
-      S.pendingFile = null; S.lastResult = null; S.review = null; S.timerExpired = false; S.deadline = null;
+      S.pendingFile = null; S.lastResult = null; S.review = null; S.timerExpired = false; S.deadline = null; S.tabSwitches = 0;
       S.isAdmin = false; S.staff = null; S._adminData = null; S._adminUser = ''; S._adminPass = '';
       S.loginMode = 'student';
       setView('login');
@@ -633,7 +663,6 @@
       const activities = st.activities || [];
       const progress = st.progress || {};
       const completed = activities.filter(a => (progress[a.slug] || {}).status === 'Finished');
-      const inProg = activities.filter(a => (progress[a.slug] || {}).status === 'In Progress');
       const pct = activities.length ? Math.round(completed.length / activities.length * 100) : 0;
 
       const cards = activities.map(a => {
@@ -642,7 +671,7 @@
         const isDone = prog.status === 'Finished';
         const score = prog.score;
         let pill, btn, btnCls, sub;
-        if (isInProgress) { pill = '<span class="pill warn">In Progress</span>'; btn = 'Resume'; btnCls = 'primary'; sub = 'In progress — resume to continue'; }
+        if (isInProgress) { pill = '<span class="pill warn">In Progress</span>'; btn = 'Start'; btnCls = 'primary'; sub = 'A previous attempt was left unfinished — starting will forfeit it and record your score'; }
         else if (isDone) { pill = '<span class="pill ok">Finished · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Review'; btnCls = 'ghost'; sub = a.description || 'Completed — review your answers'; }
         else { pill = '<span class="pill ' + (a.kind === 'quiz' ? 'qz' : 'muted') + '">' + (a.kind === 'quiz' ? 'Quiz' : 'Pending') + '</span>'; btn = 'Start'; btnCls = 'primary'; sub = a.description || 'Not started'; }
         return `
@@ -663,14 +692,6 @@
           </div>
           <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
         </section>
-        ${inProg.length ? '<div class="section-title">▶ Continue where you left off</div>' +
-          '<div class="modules">' + inProg.map(a => {
-            return `<div class="module-card" style="--mc:${actColor(a)}">
-              <div class="mc-icon">${esc(actIcon(a))}</div>
-              <div class="mc-body"><h4>${esc(a.title)}</h4><p>In progress — must finish before starting another</p></div>
-              <span class="pill warn">In Progress</span>
-              <button class="btn primary" onclick="openActivity('${a.slug}')">Resume</button></div>`;
-          }).join('') + '</div>' : ''}
         <div class="section-title">📚 All activities</div>
         <div class="modules">${cards || '<p class="muted">No activities available yet. Check back soon!</p>'}</div>
       `, { title: 'Home', home: true, actions: '<button class="btn ghost sm" onclick="refreshHome()">⟳ Refresh</button>' });
@@ -739,7 +760,7 @@
             S.deadline = res.deadline || null;
             S.timeLimitMinutes = res.timeLimitMinutes || 20;
             S.timerExpired = false;
-            (res.stepAttempts || {}).forEach ? null : null;
+            S.tabSwitches = 0;
             const sa = res.stepAttempts || {};
             Object.keys(sa).forEach(k => { S.stepAttempts[k] = sa[k]; S.stepStatus[k] = sa[k].status; });
             S.currentStep = firstIncompleteStep();
@@ -770,6 +791,7 @@
               breakdown: res.breakdown || [],
               review: res.review || [],
               fileUrl: res.fileUrl || '',
+              tabSwitches: res.tabSwitches || 0,
               alreadyDone: true,
             };
             setView('results');
@@ -876,8 +898,11 @@
       const isLinear = (activity.kind || 'linear-system') === 'linear-system';
       const total = steps.length;
       const currentKey = Number(S.currentStep);
-      const revealedCount = Math.max(currentKey, (steps.length ? Number(steps[steps.length - 1].key) : 1));
-      const revealedSteps = steps.filter(s => Number(s.key) <= revealedCount);
+      const lastKey = steps.length ? Number(steps[steps.length - 1].key) : 1;
+      // Future steps stay locked until the current one is done (all are shown
+      // after completion or once the timer expires).
+      const revealAll = S.timerExpired || allStepsDone();
+      const revealedSteps = steps.filter(s => Number(s.key) <= (revealAll ? lastKey : currentKey));
 
       const stepCards = revealedSteps.map(s => {
         const st = S.stepStatus[s.key];
@@ -937,7 +962,7 @@
 
       const lockNote = S.timerExpired
         ? '<div class="locknote danger">⏱ Time is up — your answers are locked. Upload your solution and submit.</div>'
-        : '<div class="locknote">🔒 Attempt in progress — you cannot leave until you submit. Exiting or refreshing keeps this attempt locked.</div>';
+        : '<div class="locknote">🔒 Attempt in progress — leaving, refreshing, or logging out will forfeit this attempt and record your current score.</div>';
 
       const uploadVisible = canSubmit();
       const uploadPanel = uploadVisible ? `
@@ -956,10 +981,13 @@
 
       const actions = `
         <span id="timerBox" class="timerbox">⏱ --:--</span>
+        <span id="tabSwitchBadge" class="timerbox warn">⚠ Tab switches: ${S.tabSwitches || 0}</span>
         <button class="btn ghost sm" onclick="checkAll()">Check All</button>
+        <button class="btn ghost sm" onclick="forfeitAndExit()">⏻ Forfeit &amp; Exit</button>
         <button class="btn success sm" onclick="submitLab()">Submit</button>`;
 
-      document.getElementById('app').innerHTML = shell(`
+      const isElim = activity.slug === 'gaussian' || activity.slug === 'gaussjordan';
+      const inner = `
         ${lockNote}
         ${isLinear ? `
         <section class="system-panel">
@@ -969,11 +997,137 @@
         ${def.instructions ? `<div class="instructions">${def.instructions}</div>` : ''}
         <div class="vsteps">${stepCards}${nextHint}</div>
         ${uploadPanel}
-      `, { title: '<span style="color:' + actColor(activity) + '">' + esc(actIcon(activity)) + '</span> ' + esc(activity.title), activeSlug: activity.slug, actions });
+      `;
+      document.getElementById('app').innerHTML = shell(
+        isElim ? '<div class="act-layout"><div class="act-main">' + inner + '</div>' + formulaBarHTML() + '</div>' : inner,
+        { title: '<span style="color:' + actColor(activity) + '">' + esc(actIcon(activity)) + '</span> ' + esc(activity.title), activeSlug: activity.slug, actions });
       updateUploadUI();
       updateTimer();
       steps.forEach(s => { if (S.feedback[s.key] && S.stepStatus[s.key] === 'wrong') applyFeedback(s.key, S.feedback[s.key]); });
       typeset();
+    }
+
+    // ============================================================
+    // Formula bar for Gaussian / Gauss-Jordan elimination.
+    // Recomputes the exact integer row operations (the SAME algorithm as
+    // lib/solvers.js getGaussianInteger / getGaussJordanInteger) from the
+    // student's visible problem, then reveals them progressively as the
+    // student consumes attempts on a step:
+    //   0 attempts used -> general method text
+    //   1 attempt  used -> the actual row operation formula (with numbers)
+    //   2 attempts used -> the resulting matrix rows (correct values)
+    //   3rd failed attempt -> the built-in full reveal also kicks in.
+    // ============================================================
+    function eliminationOps() {
+      if (!S.problem || !S.problem.matrixA || !S.activity) return null;
+      const A = S.problem.matrixA.map(r => r.slice());
+      const B = S.problem.vectorB.slice();
+      const slug = S.activity.slug;
+      const ops = {};
+      if (slug === 'gaussian') {
+        // Forward elimination: zero below each pivot using Rj <- m*Ri - n*Rj.
+        const aug = A.map((r, i) => [...r, B[i]]);
+        for (let i = 0; i < 3; i++) {
+          const n = aug[i][i];
+          const stepOps = [];
+          for (let j = i + 1; j < 4; j++) {
+            const m = aug[j][i];
+            if (Math.abs(m) > 1e-9) {
+              for (let k = i; k <= 4; k++) aug[j][k] = m * aug[i][k] - n * aug[j][k];
+              stepOps.push({ label: 'R' + (j + 1) + ' ← ' + m + '·R' + (i + 1) + ' − ' + n + '·R' + (j + 1), after: aug[j].slice() });
+            }
+          }
+          ops[i + 1] = stepOps;
+        }
+        // Back substitution.
+        const x = [0, 0, 0, 0];
+        for (let i = 3; i >= 0; i--) {
+          x[i] = aug[i][4];
+          for (let j = i + 1; j < 4; j++) x[i] -= aug[i][j] * x[j];
+          x[i] /= aug[i][i];
+        }
+        ops[4] = [{ label: 'Back-substitute from the bottom row upward.', x: x }];
+      } else if (slug === 'gaussjordan') {
+        // Full reduction: zero above AND below each pivot using Ri <- m*Rp - n*Ri.
+        const aug = A.map((r, i) => [...r, B[i]]);
+        for (let p = 0; p < 4; p++) {
+          const n = aug[p][p];
+          const stepOps = [];
+          for (let i = 0; i < 4; i++) {
+            if (i !== p) {
+              const m = aug[i][p];
+              if (Math.abs(m) > 1e-9) {
+                for (let j = 0; j <= 4; j++) aug[i][j] = m * aug[p][j] - n * aug[i][j];
+                stepOps.push({ label: 'R' + (i + 1) + ' ← ' + m + '·R' + (p + 1) + ' − ' + n + '·R' + (i + 1), after: aug[i].slice() });
+              }
+            }
+          }
+          ops[p + 1] = stepOps;
+        }
+        ops[5] = [{ label: 'Read x directly from the right-hand column.', x: [aug[0][4] / aug[0][0], aug[1][4] / aug[1][1], aug[2][4] / aug[2][2], aug[3][4] / aug[3][3]] }];
+      }
+      return ops;
+    }
+
+    function matrixMini(vals) {
+      let h = '<table class="matread fb-mat"><tbody><tr>';
+      vals.forEach((v, idx) => h += '<td' + (idx === 4 ? ' class="sep"' : '') + '>' + fmt(v) + '</td>');
+      return h + '</tr></tbody></table>';
+    }
+
+    function formulaBarHTML() {
+      const slug = S.activity.slug;
+      if (slug !== 'gaussian' && slug !== 'gaussjordan') return '';
+      const ops = eliminationOps();
+      if (!ops) return '';
+      const steps = (S.definition && S.definition.steps) || [];
+      const isGauss = slug === 'gaussian';
+      let h = '<aside class="formula-bar" id="formulaBar">';
+      h += '<div class="fb-head">📐 ' + (isGauss ? 'Gaussian Elimination' : 'Gauss-Jordan Elimination') + '</div>';
+      h += '<div class="fb-body">';
+      h += '<div class="fb-sec-title">Method</div>';
+      h += '<p class="fb-method">' + (isGauss
+        ? 'Forward elimination to Row Echelon Form (zeros below each pivot), then back-substitution.'
+        : 'Eliminate above <i>and</i> below each pivot until Reduced Row Echelon Form, then read off x.') + '</p>';
+      h += '<div class="fb-op">Row operation: <b>R<sub>target</sub> ← m·R<sub>pivot</sub> − n·R<sub>target</sub></b></div>';
+      h += '<div class="fb-hint">💡 The correct operations reveal as you use your attempts on each step.</div>';
+      steps.forEach(s => {
+        const st = S.stepAttempts[s.key] || { attempts: 0 };
+        const used = st.attempts || 0;
+        const stepOps = ops[s.key] || [];
+        h += '<div class="fb-step">';
+        h += '<div class="fb-step-title">Step ' + s.key + ' — ' + esc(s.title || '') + '</div>';
+        const isSolutionStep = (isGauss && s.key === 4) || (!isGauss && s.key === 5);
+        if (isSolutionStep) {
+          const xs = stepOps[0] && stepOps[0].x;
+          if (used >= 1) {
+            h += '<div class="fb-reveal">' + esc(stepOps[0].label) + '<br>x<sub>i</sub> = (b<sub>i</sub> − Σ a<sub>ij</sub>x<sub>j</sub>) / a<sub>ii</sub></div>';
+          }
+          if (used >= 2 && xs) {
+            h += '<div class="fb-answer">x = (' + xs.map(v => fmt(v)).join(', ') + ')</div>';
+          }
+          if (used === 0) h += '<div class="fb-note">' + (s.prompt || 'Solve the system.') + '</div>';
+          h += '</div>';
+          return;
+        }
+        if (!stepOps.length) {
+          h += '<div class="fb-note">' + (used >= 1 ? 'No entries to eliminate in this step.' : 'No elimination needed here.') + '</div>';
+          h += '</div>';
+          return;
+        }
+        if (used === 0) {
+          h += '<div class="fb-note">' + (s.prompt || 'Eliminate the entries around the pivot.') + '</div>';
+        } else if (used === 1) {
+          h += '<div class="fb-reveal">' + stepOps.map(o => '<div>' + esc(o.label) + '</div>').join('') + '</div>';
+        } else {
+          h += '<div class="fb-reveal">' + stepOps.map(o => '<div>' + esc(o.label) + '</div>').join('') + '</div>';
+          h += '<div class="fb-answer">Correct rows after this step:</div>';
+          stepOps.forEach(o => { h += '<div style="text-align:center">' + matrixMini(o.after) + '</div>'; });
+        }
+        h += '</div>';
+      });
+      h += '</div></aside>';
+      return h;
     }
 
     // ---------- Validation ----------
@@ -1109,7 +1263,7 @@
           setLoading(false);
           if (res && res.success) {
             stopTimer();
-            S.lastResult = { method: S.activity.slug, score: res.score, correctCount: res.correctCount, total: res.total, breakdown: res.breakdown || [], review: res.review || [], fileUrl: res.fileUrl, expired: res.expired };
+            S.lastResult = { method: S.activity.slug, score: res.score, correctCount: res.correctCount, total: res.total, breakdown: res.breakdown || [], review: res.review || [], fileUrl: res.fileUrl, expired: res.expired, tabSwitches: res.tabSwitches || S.tabSwitches || 0 };
             markFinishedLocally(S.activity.slug, res.score);
             setView('results');
           } else {
@@ -1117,13 +1271,32 @@
           }
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .finalizeLab(S.student.id, S.activity.slug, S.answers, f ? f.data : null, f ? f.name : null, f ? f.mime : null);
+        .finalizeLab(S.student.id, S.activity.slug, S.answers, f ? f.data : null, f ? f.name : null, f ? f.mime : null, S.tabSwitches || 0);
     }
 
-    window.addEventListener('beforeunload', (e) => {
-      if (S.view === 'activity') {
-        e.preventDefault();
-        e.returnValue = 'You have an unfinished module. Your attempt stays locked until you submit.';
+    // Leaving the page / refreshing mid-module forfeits the attempt via a beacon
+    // so the accumulated score is ALWAYS recorded server-side (no resume).
+    window.addEventListener('beforeunload', () => {
+      if (S.view === 'activity' && S.activity && S.student) {
+        try {
+          if (navigator.sendBeacon) {
+            const payload = JSON.stringify({
+              action: 'giveup', id: S.student.id, method: S.activity.slug,
+              answers: S.answers || {}, tabSwitches: S.tabSwitches || 0,
+            });
+            navigator.sendBeacon('/api/modules', new Blob([payload], { type: 'application/json' }));
+          }
+        } catch (err) {}
+      }
+    });
+
+    // Anti-cheat: count every time the student switches tabs / leaves the window.
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden && S.view === 'activity') {
+        S.tabSwitches = (S.tabSwitches || 0) + 1;
+        const b = document.getElementById('tabSwitchBadge');
+        if (b) b.textContent = '⚠ Tab switches: ' + S.tabSwitches + ' — recorded';
+        toast('⚠ Tab switch ' + S.tabSwitches + ' recorded — visible to your instructor.');
       }
     });
 
@@ -1137,6 +1310,33 @@
         S.student.latestScores[m] = score;
         S.student.inProgressModules = (S.student.inProgressModules || []).filter(x => x !== m);
       }
+    }
+
+    // Forfeits the current open attempt: records whatever score was accumulated
+    // (from the server's stored per-step grades) and closes the attempt.
+    function forfeitAttempt() {
+      if (!S.student || !S.activity) return;
+      const sid = S.student.id;
+      const slug = S.activity.slug;
+      const answers = S.answers || {};
+      const tabs = S.tabSwitches || 0;
+      stopTimer();
+      google.script.run
+        .withSuccessHandler(res => {
+          if (res && res.success) {
+            markFinishedLocally(slug, res.score);
+            if (S.view === 'home') renderHome();
+            toast('Attempt forfeited — score ' + res.score + '% recorded.');
+          }
+        })
+        .withFailureHandler(() => {})
+        .giveUpLab(sid, slug, answers, tabs);
+    }
+
+    // Explicit "leave now" button in the module top bar (forfeits + returns home).
+    function forfeitAndExit() {
+      if (!confirm('Leave this attempt now? It will be forfeited and your current score recorded. There is no resume.')) return;
+      go('home');
     }
 
     // ---------- Results + review ----------
@@ -1205,6 +1405,8 @@
               <button class="btn primary" onclick="go('home')">Back to Home</button>
               <button class="btn ghost" onclick="window.print()">Print</button>
             </div>
+            ${Number(r.tabSwitches) > 0
+              ? '<p class="msg" style="color:var(--warn)">⚠ Tab switches during this attempt: ' + r.tabSwitches + ' (recorded for academic integrity).</p>' : ''}
             ${r.fileUrl && r.fileUrl !== 'No File Uploaded'
               ? '<p class="muted" style="margin-top:8px">File: <a href="' + esc(r.fileUrl) + '" target="_blank" rel="noopener">view your uploaded solution</a></p>' : ''}
           </div>
@@ -1286,12 +1488,15 @@
       let accountsHTML = '<h3 style="margin:16px 0 8px">All Accounts (' + accounts.length + ')</h3>';
       if (!accounts.length) accountsHTML += '<p class="muted">No accounts yet.</p>';
       else {
-        accountsHTML += '<div class="tablewrap"><table class="datatable"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
+        accountsHTML += '<div class="tablewrap"><table class="datatable"><thead><tr><th>ID</th><th>Name</th><th>Email</th><th>Role</th><th>Status</th><th>Password</th><th>Actions</th></tr></thead><tbody>';
         accounts.forEach((a, i) => {
           const st = String(a[5] || '').trim().toLowerCase();
           const mark = st === 'approved' ? '✅' : (st === 'pending' ? '⏳' : '❌');
+          const pwdCell = String(a[4]).trim() === 'admin'
+            ? '<span class="r-correct" title="Raw admin password (stored plaintext)">' + esc(a[10] || '—') + '</span>'
+            : '<span class="muted">••••</span>';
           accountsHTML += '<tr><td>' + esc(a[0]) + '</td><td>' + esc(a[1] + ' ' + a[2]) + '</td><td>' + esc(a[3]) + '</td>' +
-            '<td>' + esc(a[4]) + '</td><td>' + mark + ' ' + esc(st) + '</td>' +
+            '<td>' + esc(a[4]) + '</td><td>' + mark + ' ' + esc(st) + '</td><td>' + pwdCell + '</td>' +
             '<td><button class="btn ghost sm" onclick="adminResetPwdRow(' + i + ')">Reset pwd</button> ' +
             (st === 'pending'
               ? '<button class="btn primary sm" onclick="adminApproveById(' + i + ',\'approve\')">Approve</button>'
@@ -1303,10 +1508,17 @@
       return `
         ${resetBox}
         ${addForm}
+        <div class="admin-tabs">
+          <button class="admin-tab" onclick="exportAccountsCSV()">⬇ Accounts CSV</button>
+          <button class="admin-tab" onclick="exportSubmissionsCSV()">⬇ Submissions CSV</button>
+          <button class="admin-tab" onclick="exportAttemptsCSV()">⬇ Attempts CSV</button>
+        </div>
         ${pendingHTML}
         ${accountsHTML}
         <h3 style="margin:16px 0 8px">Recent Submissions (${(data.scores || []).length})</h3>
-        ${tableHTML(data.scores)}
+        ${adminSubmissionsTable(data.scores)}
+        <h3 style="margin:16px 0 8px">Attempt Log (${(data.attempts || []).length})</h3>
+        ${adminAttemptsTable(data.attempts)}
         ${data.activities && data.activities.length ? progressOverview(data) : ''}
       `;
     }
@@ -1327,6 +1539,79 @@
         h += '</tr>';
       });
       return h + '</tbody></table></div>';
+    }
+
+    // Submissions table — includes the clickable solution-file link and the
+    // anti-cheat tab-switch counter. rows = [created_at, student_id, last_name,
+    // first_name, method, score, file_url, tab_switches].
+    function adminSubmissionsTable(rows) {
+      if (!rows || !rows.length) return '<p class="muted">No submissions yet.</p>';
+      let h = '<div class="tablewrap"><table class="datatable"><thead><tr><th>Date</th><th>Student</th><th>Method</th><th>Score</th><th>Tab Switches</th><th>Solution File</th></tr></thead><tbody>';
+      rows.slice(0, 200).forEach(r => {
+        const url = String(r[6] || '');
+        const tabs = Number(r[7]) || 0;
+        const fileCell = (url && url !== 'No File Uploaded')
+          ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">📎 View file</a>'
+          : '<span class="muted">—</span>';
+        h += '<tr><td>' + esc(String(r[0] || '').slice(0, 19)) + '</td>'
+          + '<td>' + esc(String(r[2]) + ', ' + String(r[3])) + ' <span class="muted">(' + esc(r[1]) + ')</span></td>'
+          + '<td>' + esc(r[4]) + '</td>'
+          + '<td><b>' + esc(r[5]) + '%</b></td>'
+          + '<td>' + (tabs ? '⚠ ' + tabs : '0') + '</td>'
+          + '<td>' + fileCell + '</td></tr>';
+      });
+      return h + '</tbody></table></div>';
+    }
+
+    // Attempt log — every attempt (finished or forfeited) with status, score,
+    // tab switches and its file. rows = [student_id, method, matrix_a, vector_b,
+    // target_n, status, started_at, finished_at, score, file_url, step_attempts,
+    // submitted_answers, tab_switches].
+    function adminAttemptsTable(rows) {
+      if (!rows || !rows.length) return '<p class="muted">No attempts yet.</p>';
+      let h = '<div class="tablewrap"><table class="datatable"><thead><tr><th>Student</th><th>Activity</th><th>Status</th><th>Score</th><th>Tab Switches</th><th>File</th><th>Started</th><th>Finished</th></tr></thead><tbody>';
+      rows.slice(0, 200).forEach(r => {
+        const url = String(r[9] || '');
+        const tabs = Number(r[12]) || 0;
+        const st = String(r[5] || '');
+        const statusMark = st === 'finished' ? '✅ finished' : '⏳ in-progress';
+        const fileCell = (url && url !== 'No File Uploaded')
+          ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">📎</a>'
+          : '<span class="muted">—</span>';
+        h += '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + statusMark + '</td>'
+          + '<td>' + (r[8] != null ? esc(r[8]) + '%' : '—') + '</td>'
+          + '<td>' + (tabs ? '⚠ ' + tabs : '0') + '</td><td>' + fileCell + '</td>'
+          + '<td>' + esc(String(r[6] || '').slice(0, 19)) + '</td>'
+          + '<td>' + esc(String(r[7] || '').slice(0, 19)) + '</td></tr>';
+      });
+      return h + '</tbody></table></div>';
+    }
+
+    // ---- CSV export (admin) ----
+    function downloadCSV(filename, rows) {
+      if (!rows || !rows.length) return toast('Nothing to export.');
+      const q = (v) => { const s = String(v ?? ''); return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s; };
+      const csv = rows.map(r => r.map(q).join(',')).join('\r\n');
+      const blob = new Blob(['\ufeff' + csv], { type: 'text/csv;charset=utf-8;' });
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 400);
+    }
+    function exportAccountsCSV() {
+      const d = S._adminData || {};
+      const head = ['ID', 'First', 'Last', 'Email', 'Role', 'Status', 'Created', 'Approved', 'Salt', 'Hash', 'Plain Password'];
+      downloadCSV('accounts.csv', [head].concat(d.accounts || []));
+    }
+    function exportSubmissionsCSV() {
+      const d = S._adminData || {};
+      const head = ['Date', 'Student ID', 'Last', 'First', 'Method', 'Score', 'File', 'Tab Switches'];
+      downloadCSV('submissions.csv', [head].concat(d.scores || []));
+    }
+    function exportAttemptsCSV() {
+      const d = S._adminData || {};
+      const head = ['Student ID', 'Method', 'Matrix A', 'Vector B', 'Target N', 'Status', 'Started', 'Finished', 'Score', 'File', 'Step Attempts', 'Answers', 'Tab Switches'];
+      downloadCSV('attempts.csv', [head].concat(d.attempts || []));
     }
 
     // ---- Activities panel ----
@@ -1407,7 +1692,7 @@ Return the JSON now.`;
                 <li><b>Quiz</b> — static step-by-step questions with numbers, text, or multiple choice.</li>
               </ul>
             </p>
-            <p class="muted" style="font-size:13px;line-height:1.6">Every module has a <b>20-minute countdown</b> (configurable). Students cannot leave a started module until they submit. Uploads are PDF/images only.</p>
+            <p class="muted" style="font-size:13px;line-height:1.6">Every module has a <b>20-minute countdown</b> (configurable). Leaving, refreshing, or logging out mid-module <b>forfeits the attempt</b> — the accumulated score is recorded and there is no resume. Uploads are PDF/images only.</p>
             <div id="actPreview"></div>
           </div>
         </div>`;

@@ -35,6 +35,20 @@ if (!url || !key) {
 const supabase = createClient(url, key);
 
 async function main() {
+  // Ensure the public solution-files bucket exists (idempotent). The CLI can't
+  // create storage buckets, but the service-role Storage API can — this keeps
+  // uploads working after a fresh `npm run db:seed`.
+  const { data: buckets, error: bErr } = await supabase.storage.listBuckets();
+  if (bErr) {
+    console.error(`✗ could not list storage buckets: ${bErr.message}`);
+  } else if (!(buckets || []).some((b) => b.name === 'lab-files')) {
+    const { error: cErr } = await supabase.storage.createBucket('lab-files', { public: true });
+    if (cErr) console.error(`✗ could not create lab-files bucket: ${cErr.message}`);
+    else console.log('✓ created public lab-files storage bucket');
+  } else {
+    console.log('✓ lab-files storage bucket exists');
+  }
+
   for (const a of BUILTIN_ACTIVITIES) {
     const { data: existing } = await supabase
       .from('activities')
@@ -72,6 +86,10 @@ async function main() {
   else console.log(`\nTotal activities in DB: ${count}`);
 
   // Default instructor account (username + password).
+  // The admin password is stored in PLAINTEXT (password_plain) so it can be
+  // read directly in the Supabase accounts table. The salted hash is also kept
+  // for backwards compatibility, but the portal now logs admins in via
+  // password_plain.
   const ADMIN_USER = env.ADMIN_USERNAME || 'adminjhundel';
   const ADMIN_PASS = env.ADMIN_PASSWORD || 'jhundel1497';
   const salt = crypto.randomBytes(8).toString('hex');
@@ -79,7 +97,16 @@ async function main() {
   const { data: existingAdmin } = await supabase
     .from('accounts').select('id').eq('id', ADMIN_USER).eq('role', 'admin').maybeSingle();
   if (existingAdmin) {
-    console.log(`✓ admin exists: ${ADMIN_USER} (password unchanged)`);
+    // Backfill/refresh the plain-text password (and matching hash) so the
+    // configured credentials ALWAYS work, even after re-seeding.
+    const { error: uErr } = await supabase.from('accounts').update({
+      password_plain: ADMIN_PASS,
+      password_salt: salt,
+      password_hash: hash,
+      status: 'approved',
+    }).eq('id', ADMIN_USER).eq('role', 'admin');
+    if (uErr) console.error(`✗ admin update: ${uErr.message}`);
+    else console.log(`✓ admin updated: ${ADMIN_USER} (password_plain set)`);
   } else {
     const { error: aErr } = await supabase.from('accounts').insert({
       id: ADMIN_USER,
@@ -91,9 +118,10 @@ async function main() {
       approved_at: new Date().toISOString(),
       password_salt: salt,
       password_hash: hash,
+      password_plain: ADMIN_PASS,
     });
     if (aErr) console.error(`✗ admin seed: ${aErr.message}`);
-    else console.log(`✓ seeded admin: ${ADMIN_USER}`);
+    else console.log(`✓ seeded admin: ${ADMIN_USER} (password_plain set)`);
   }
 }
 

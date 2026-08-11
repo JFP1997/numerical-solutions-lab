@@ -56,6 +56,35 @@ async function bumpAttemptCount(id, slug) {
   return next;
 }
 
+// Closes an unfinished attempt by recording whatever score was accumulated so
+// far (from the stored per-step grades). Used when a student leaves/logs out
+// mid-module — the attempt is FORFEITED, never resumed.
+async function forfeitOpenAttempt(open, acc, def) {
+  const id = open.student_id;
+  const slug = open.method;
+  const attempts = open.step_attempts || {};
+  const breakdown = buildBreakdown(def, attempts);
+  const score = computeScore(breakdown.map((b) => b.grade), (def.steps || []).length);
+  const { error } = await supabase.from('attempts').update({
+    status: 'finished',
+    finished_at: new Date().toISOString(),
+    score,
+  }).eq('id', open.id);
+  if (!error) {
+    await supabase.from('scores').insert({
+      student_id: id,
+      last_name: acc.last_name,
+      first_name: acc.first_name,
+      method: slug.toUpperCase(),
+      score,
+      file_url: open.file_url || 'No File Uploaded',
+      tab_switches: open.tab_switches || 0,
+    });
+    await setProgress(id, slug, 'Finished', score);
+  }
+  return score;
+}
+
 function actConfig(def) {
   const c = (def && def.config) || {};
   return {
@@ -189,13 +218,9 @@ export default async function handler(req, res) {
 
     const open = await getOpenAttempt(id, slug);
     if (open) {
-      await setProgress(id, slug, 'In Progress', null);
-      return json(res, 200, {
-        success: true, status: 'in-progress', kind,
-        matrixA: open.matrix_a, vectorB: open.vector_b, targetN: open.target_n,
-        startedAt: open.started_at, deadline: deadlineIso(open.started_at, cfg.timeLimitMin),
-        timeLimitMinutes: cfg.timeLimitMin, stepAttempts: open.step_attempts || {},
-      });
+      // No "continue"/resume: an attempt left unfinished is FORFEITED and its
+      // accumulated score recorded. A fresh attempt (new problem) is created below.
+      await forfeitOpenAttempt(open, acc, def);
     }
 
     const finished = await getLatestAttempt(id, slug);
@@ -250,6 +275,7 @@ export default async function handler(req, res) {
       breakdown,
       review,
       fileUrl: finished.file_url,
+      tabSwitches: finished.tab_switches || 0,
     });
   }
 
@@ -329,6 +355,7 @@ export default async function handler(req, res) {
   if (action === 'finalize' || action === 'giveup') {
     const answers = body.answers || {};
     const attempts = open.step_attempts || {};
+    const tabSwitches = Math.min(Math.max(Number(body.tabSwitches) || 0, 0), 9999);
     const breakdown = buildBreakdown(def, attempts);
     const score = computeScore(breakdown.map((b) => b.grade), (def.steps || []).length);
     const correctCount = breakdown.filter((b) => b.isCorrect).length;
@@ -361,12 +388,13 @@ export default async function handler(req, res) {
       file_url: fileUrl,
       step_attempts: attempts,
       submitted_answers: answers,
+      tab_switches: tabSwitches,
     }).eq('id', open.id);
 
     if (!error) {
       await supabase.from('scores').insert({
         student_id: id, last_name: acc.last_name, first_name: acc.first_name,
-        method: slug.toUpperCase(), score, file_url: fileUrl,
+        method: slug.toUpperCase(), score, file_url: fileUrl, tab_switches: tabSwitches,
       });
       await setProgress(id, slug, 'Finished', score);
     }
@@ -380,6 +408,7 @@ export default async function handler(req, res) {
       breakdown,
       review,
       fileUrl,
+      tabSwitches,
       expired,
       message: error ? 'Could not save your submission.' : undefined,
     });

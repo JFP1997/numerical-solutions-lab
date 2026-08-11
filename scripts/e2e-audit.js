@@ -1,0 +1,183 @@
+// ============================================================
+// E2E audit harness — exercises every module and both portals
+// against the REAL Supabase backend via the Vercel handlers.
+//
+//   node --env-file=.env.local scripts/e2e-audit.js
+//
+// Creates an audit student, solves all 5 activities with the
+// correct answers (computed from lib/solvers.js), tests forfeit,
+// tab-switch persistence, uploads, and admin actions, then
+// cleans up every row it created.
+// ============================================================
+import { supabase } from '../lib/db.js';
+import { getSteps, matrixRowEquivalent } from '../lib/solvers.js';
+import authHandler from '../api/auth.js';
+import adminHandler from '../api/admin.js';
+import modulesHandler from '../api/modules.js';
+
+function call(handler, body) {
+  return new Promise((resolve, reject) => {
+    const res = {
+      _status: 200,
+      status(s) { this._status = s; return this; },
+      setHeader() { return this; },
+      json(data) { resolve({ status: this._status, data }); },
+    };
+    const req = { method: 'POST', body };
+    try { Promise.resolve(handler(req, res)).catch(reject); } catch (e) { reject(e); }
+  });
+}
+
+let pass = 0, fail = 0;
+function ok(cond, label, extra) {
+  if (cond) { pass++; console.log('  \u2705 ' + label); }
+  else { fail++; console.log('  \u274c ' + label + (extra !== undefined ? ' \u2014 ' + JSON.stringify(extra) : '')); }
+}
+function strip(payload) {
+  const o = { ...(payload || {}) };
+  delete o.step_attempts; delete o.matrix_a; delete o.vector_b; delete o.submitted_answers;
+  return o;
+}
+
+const SID = 'AUDIT-2026-0001';
+const ADMIN = { username: 'adminjhundel', authPassword: 'jhundel1497' };
+const TEST_PWD = 'audit123';
+const TABS = 3;
+const PNG = 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+
+async function solveAllSteps(slug, prob) {
+  const steps = getSteps(slug, prob);
+  const n = Object.keys(steps).length;
+  let allOk = true;
+  for (let s = 1; s <= n; s++) {
+    const answers = {};
+    answers[s] = Object.fromEntries(Object.entries(steps[s] || {}).map(([k, v]) => [k, String(v)]));
+    const r = await call(modulesHandler, { action: 'validate', id: SID, method: slug, stepNum: s, answers });
+    if (!(r.data.isCorrect && r.data.grade === 100)) { allOk = false; console.log('      step ' + s + ' -> ' + JSON.stringify(r.data)); }
+  }
+  return { n, allOk };
+}
+
+async function main() {
+  console.log('E2E AUDIT \u2014 Numerical Solutions Lab (real backend)');
+  console.log('Student ID under test: ' + SID);
+
+  // Clean up any previous run.
+  await supabase.from('accounts').delete().eq('id', SID);
+  await supabase.from('accounts').delete().eq('id', 'AUDIT-ADMIN-1');
+  await supabase.from('activities').delete().eq('slug', 'audit-quiz');
+
+  console.log('\n== 1. REGISTER (self-service, pending) ==');
+  let r = await call(authHandler, { action: 'register', id: SID, firstName: 'Audit', lastName: 'Student', password: TEST_PWD, email: '' });
+  ok(r.data.success && r.data.pending === true, 'register creates a pending account', r.data);
+
+  console.log('\n== 2. ADMIN LOGIN + APPROVE ==');
+  r = await call(adminHandler, { action: 'adminlogin', ...ADMIN });
+  ok(r.status === 200 && r.data.success, 'admin login works', r.data && r.data.message);
+  r = await call(adminHandler, { action: 'approve', ...ADMIN, id: SID, approve: 'true' });
+  ok(r.data.success, 'admin approves the pending account', r.data);
+
+  console.log('\n== 3. STUDENT LOGIN ==');
+  r = await call(authHandler, { action: 'login', id: SID, password: TEST_PWD });
+  ok(r.data.success && r.data.id === SID, 'student login works', r.data && r.data.message);
+  const activities = r.data.activities || [];
+  ok(activities.length === 5, 'catalog has 5 activities', activities.map(a => a.slug));
+
+  console.log('\n== 4. SOLVE ALL 5 MODULES (correct answers, 1st-attempt 100%) ==');
+  for (const a of activities) {
+    const slug = a.slug;
+    r = await call(modulesHandler, { action: 'start', id: SID, method: slug });
+    ok(r.data.success && r.data.status === 'in-progress', 'start ' + slug, strip(r.data));
+    const prob = { matrixA: r.data.matrixA, vectorB: r.data.vectorB, targetN: r.data.targetN };
+    const { n, allOk } = await solveAllSteps(slug, prob);
+    ok(allOk, 'all ' + n + ' steps correct on 1st attempt (' + slug + ')');
+    r = await call(modulesHandler, { action: 'finalize', id: SID, method: slug, answers: {}, tabSwitches: TABS });
+    ok(r.data.success && r.data.score === 100, 'finalize ' + slug + ' = 100% (tabSwitches=' + TABS + ')', strip(r.data));
+  }
+
+  console.log('\n== 5. FORFEIT via giveup records the partial score ==');
+  r = await call(adminHandler, { action: 'resetmodule', ...ADMIN, id: SID, method: 'jacobi' });
+  ok(r.data.success, 'admin reset jacobi for retake', r.data);
+  r = await call(modulesHandler, { action: 'start', id: SID, method: 'jacobi' });
+  ok(r.data.status === 'in-progress', 'start jacobi (fresh after reset)');
+  const probJ = { matrixA: r.data.matrixA, vectorB: r.data.vectorB, targetN: r.data.targetN };
+  const step1 = getSteps('jacobi', probJ)[1];
+  const ans1 = {}; ans1[1] = Object.fromEntries(Object.entries(step1 || {}).map(([k, v]) => [k, String(v)]));
+  let vres = await call(modulesHandler, { action: 'validate', id: SID, method: 'jacobi', stepNum: 1, answers: ans1 });
+  ok(vres.data.isCorrect, 'jacobi step 1 validated correct');
+  r = await call(modulesHandler, { action: 'giveup', id: SID, method: 'jacobi', answers: {}, tabSwitches: 5 });
+  ok(r.data.success && r.data.score > 0 && r.data.score < 100, 'giveup records partial score ' + r.data.score, strip(r.data));
+
+  console.log('\n== 6. NO RESUME \u2014 leaving forfeits on next start ==');
+  r = await call(modulesHandler, { action: 'start', id: SID, method: 'jacobi' });
+  ok(r.data.status === 'finished', 'start after forfeit returns finished (no resume)', r.data);
+  // Fresh seidel attempt, then re-start it to prove auto-forfeit of the open one.
+  r = await call(adminHandler, { action: 'resetmodule', ...ADMIN, id: SID, method: 'seidel' });
+  ok(r.data.success, 'admin reset seidel for forfeit-on-start test', r.data);
+  r = await call(modulesHandler, { action: 'start', id: SID, method: 'seidel' });
+  ok(r.data.status === 'in-progress', 'start seidel (in-progress)');
+  r = await call(modulesHandler, { action: 'start', id: SID, method: 'seidel' });
+  ok(r.data.status === 'finished', 're-start seidel auto-forfeits the open attempt', r.data);
+
+  console.log('\n== 7. UPLOAD (PNG) stored + public URL ==');
+  r = await call(adminHandler, { action: 'resetmodule', ...ADMIN, id: SID, method: 'cramers' });
+  ok(r.data.success, 'admin reset cramers for upload test', r.data);
+  r = await call(modulesHandler, { action: 'start', id: SID, method: 'cramers' });
+  ok(r.data.status === 'in-progress', 'start cramers after reset');
+  const probC = { matrixA: r.data.matrixA, vectorB: r.data.vectorB, targetN: r.data.targetN };
+  const { allOk: cOk } = await solveAllSteps('cramers', probC);
+  ok(cOk, 'cramers steps solved for upload');
+  r = await call(modulesHandler, { action: 'finalize', id: SID, method: 'cramers', answers: {}, tabSwitches: 1, fileData: PNG, oldName: 'solution.png', mimeType: 'image/png' });
+  ok(r.data.success && r.data.fileUrl && /^https?:\/\//.test(r.data.fileUrl), 'upload stored + public URL returned', r.data.fileUrl);
+
+  console.log('\n== 8. ADMIN ACTIONS ==');
+  r = await call(adminHandler, { action: 'add', ...ADMIN, id: 'AUDIT-ADMIN-1', firstName: 'Extra', lastName: 'Admin', email: '', role: 'admin', password: 'extra123' });
+  ok(r.data.success, 'admin adds a second admin account', r.data);
+  r = await call(adminHandler, { action: 'adminlogin', username: 'AUDIT-ADMIN-1', authPassword: 'extra123' });
+  ok(r.data.success, 'new admin logs in with plain password', r.data && r.data.message);
+  r = await call(adminHandler, { action: 'resetpwd', ...ADMIN, id: SID, password: 'newpass123' });
+  ok(r.data.success, 'admin resets student password', r.data);
+  r = await call(authHandler, { action: 'login', id: SID, password: 'newpass123' });
+  ok(r.data.success, 'student logs in with the reset password', r.data && r.data.message);
+  r = await call(adminHandler, {
+    action: 'addactivity', ...ADMIN, slug: 'audit-quiz', title: 'Audit Quiz', description: 'temporary',
+    icon: '?', color: '#000', kind: 'quiz',
+    definition: { kind: 'quiz', config: {}, steps: [{ key: 1, title: 'Q', prompt: 'P', inputs: [{ key: 'q1', label: 'A', type: 'number', expected: '5', tolerance: 0.05 }] }] },
+  });
+  ok(r.data.success, 'admin adds a quiz activity', r.data);
+  r = await call(adminHandler, { action: 'archiveactivity', ...ADMIN, slug: 'audit-quiz', archive: true });
+  ok(r.data.success, 'admin archives activity');
+  r = await call(adminHandler, { action: 'archiveactivity', ...ADMIN, slug: 'audit-quiz', archive: false });
+  ok(r.data.success, 'admin restores activity');
+
+  console.log('\n== 9. TAB-SWITCH COUNTER PERSISTED ==');
+  const { data: scores } = await supabase.from('scores').select('tab_switches').eq('student_id', SID).order('id', { ascending: false }).limit(8);
+  ok((scores || []).some(s => Number(s.tab_switches) === TABS), 'tab_switches persisted on scores', scores);
+
+  console.log('\n== 10. ADMIN DATA PAYLOAD (portal) ==');
+  r = await call(adminHandler, { action: 'data', ...ADMIN });
+  const d = r.data.data || {};
+  ok(r.data.success && d.accounts && d.attempts && d.scores, 'portal payload complete');
+  ok(Array.isArray(d.accounts[0]) && d.accounts[0].length === 11, 'accounts rows expose 11 fields (incl. plain password)', d.accounts && d.accounts[0] && d.accounts[0].length);
+  ok(Array.isArray(d.scores[0]) && d.scores[0].length === 8, 'scores rows expose 8 fields (incl. tab switches)', d.scores && d.scores[0] && d.scores[0].length);
+  ok(Array.isArray(d.attempts[0]) && d.attempts[0].length === 13, 'attempts rows expose 13 fields (incl. tab switches)', d.attempts && d.attempts[0] && d.attempts[0].length);
+
+  console.log('\n== 11. MATRIX ROW INTEGRITY (zero-row must be rejected) ==');
+  const rowKeys = ['r0c0', 'r0c1', 'r0c2', 'r0c3', 'r0B'];
+  const exactRow = { r0c0: '21', r0c1: '2', r0c2: '0', r0c3: '1', r0B: '14' };
+  const zeroRow = { r0c0: '0', r0c1: '0', r0c2: '0', r0c3: '0', r0B: '0' };
+  ok(matrixRowEquivalent(exactRow, exactRow, rowKeys) === true, 'exact row is accepted');
+  ok(matrixRowEquivalent(exactRow, { r0c0: '42', r0c1: '4', r0c2: '0', r0c3: '2', r0B: '28' }, rowKeys) === true, 'non-zero scalar multiple (2x) accepted');
+  ok(matrixRowEquivalent(exactRow, zeroRow, rowKeys) === false, 'all-zero row is REJECTED');
+
+  console.log('\n== CLEANUP ==');
+  await supabase.from('accounts').delete().eq('id', SID);
+  await supabase.from('accounts').delete().eq('id', 'AUDIT-ADMIN-1');
+  await supabase.from('activities').delete().eq('slug', 'audit-quiz');
+  console.log('  cleaned up audit student + admin + activity');
+
+  console.log('\n===== RESULT: ' + pass + ' passed, ' + fail + ' failed =====');
+  process.exit(fail ? 1 : 0);
+}
+
+main().catch((e) => { console.error('HARNESS ERROR:', e); process.exit(2); });

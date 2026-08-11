@@ -442,13 +442,21 @@ function compareStep_(method, stepNum, trueObj, studentObj) {
 // True if the student's row is a scalar multiple of the expected row.
 function matrixRowEquivalent_(trueObj, studentObj, rowKeys) {
   const ratios = [];
+  let studentHasNonZero = false;
+  let trueHasNonZero = false;
   for (const k of rowKeys) {
     const tVal = trueObj[k];
     const sVal = parseFloat(studentObj[k]);
     if (isNaN(sVal)) return false;
+    if (Math.abs(tVal) >= 1e-9) trueHasNonZero = true;
+    if (Math.abs(sVal) >= 1e-5) studentHasNonZero = true;
     if (Math.abs(tVal) < 1e-9) { if (Math.abs(sVal) > 1e-5) return false; }
     else ratios.push(sVal / tVal);
   }
+  // An entirely-zero row is NOT a valid scalar multiple of a non-zero expected
+  // row — this stops students from entering a zero matrix to get a step marked
+  // correct (0 is trivially 0x anything).
+  if (trueHasNonZero && !studentHasNonZero) return false;
   if (ratios.length === 0) return true;
   const firstRatio = ratios[0];
   for (let i = 1; i < ratios.length; i++) {
