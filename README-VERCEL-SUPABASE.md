@@ -143,6 +143,12 @@ Copy `.env.example` → `.env.local` and fill in:
 | `SUPABASE_SERVICE_ROLE_KEY` | Same page → `service_role` secret key (server-side only) |
 | `ADMIN_PIN` | Your instructor portal PIN (default `Iron450`) |
 | `REQUIRE_APPROVAL` | `true` = new students need admin approval |
+| `RESEND_API_KEY` | Resend Dashboard → API Keys (`re_…`) — enables the custom password-reset email |
+| `EMAIL_FROM` | Sender for reset emails, e.g. `Numerical Solutions Lab <onboarding@resend.dev>` |
+| `APP_URL` | Public base URL for reset links (default `https://numerical-solutions-lab.vercel.app`) |
+
+If `RESEND_API_KEY` is **not** set, forgot-password still works but the reset
+link is shown in dev / logged to the server instead of emailed.
 
 For **Vercel**, set the same variables in Project → Settings → Environment
 Variables (or use `vercel env add`).
@@ -273,6 +279,38 @@ are needed.
 - **Elimination formula bar** (from the earlier round): Gaussian / Gauss-Jordan
   show a sticky side bar that restates the method and progressively reveals the
   exact row operations as attempts are used.
+
+## 9) Round-4 features (2026-08-12)
+
+- **Practice mode fixes**: "💡 Show answer" now works on every module and step
+  even before the student hits Check (it fetches the correct values directly),
+  a **🙈 Hide answer** button re-enables editing, and after showing the answer
+  a **Next → / Finish →** button advances (no more getting stuck). A new audit
+  check confirms every `practice-start` returns a different problem.
+- **Password reset email (Resend)**: `.env.local` now sets `RESEND_API_KEY`,
+  `EMAIL_FROM`, `APP_URL`; the same three must be added to Vercel → Project →
+  Settings → Environment Variables for the production reset emails.
+- **Session persistence**: after login the session is stored in `sessionStorage`
+  and silently restored on refresh — refreshing **no longer logs you out**
+  (students keep their account, admins keep the portal). Refreshing mid-module
+  still **forfeits the open attempt** (anti-cheat) — that behavior is unchanged.
+- **Inactivity logout**: after **5 minutes** of inactivity a prompt counts down
+  "Are you still there?" for 2 minutes; no response logs the user out
+  (`Logged out due to inactivity.`). Any mouse/keyboard/touch activity resets
+  the timer.
+- **Admin: edit activity**: the catalog now has a **✏️ Edit** button that loads
+  any activity into the Builder (title, slug, topic, usage text, config, JSON),
+  ready to tweak and Save. Saving an edit **preserves the activity order**
+  (`sort_order` is kept on upsert). The Builder also gained a **Grades** field
+  (e.g. `100, 75, 60`); it merges Time/Attempts/Grades into the JSON unless the
+  JSON was edited by hand (then the JSON wins).
+- **Admin: collapsible reset-password panel**: the per-row "Reset pwd" button
+  opens a reusable **🔑 Reset a password** panel (ID + new password + confirm)
+  instead of a browser prompt.
+- **Layout presets + phone**: the admin panel has a 🎨 **Layout** chooser
+  (Compact / Standard / Comfortable / Wide) persisted in `localStorage` and
+  applied as body classes; module cards got a softer border, admin tables scroll
+  horizontally on small screens, and the phone layout is single-column.
 
 ## 7) Audit run (2026-08-11) — all 5 modules + both portals verified
 

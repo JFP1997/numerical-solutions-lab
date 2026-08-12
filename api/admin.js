@@ -167,7 +167,10 @@ export default async function handler(req, res) {
     if (!validation.ok) return json(res, 400, { success: false, message: validation.error });
 
     const { data: maxRow } = await supabase.from('activities').select('sort_order').order('sort_order', { ascending: false }).limit(1).maybeSingle();
-    const sortOrder = Number(body.sort_order) || (maxRow && maxRow.sort_order != null ? maxRow.sort_order + 1 : 1);
+    // Preserve the existing order when editing an activity; only assign a new
+    // sort_order for brand-new slugs.
+    const { data: existing } = await supabase.from('activities').select('slug, sort_order').eq('slug', slug).maybeSingle();
+    const sortOrder = Number(body.sort_order) || (existing && existing.sort_order != null ? existing.sort_order : (maxRow && maxRow.sort_order != null ? maxRow.sort_order + 1 : 1));
 
     const { error } = await supabase.from('activities').upsert({
       slug,

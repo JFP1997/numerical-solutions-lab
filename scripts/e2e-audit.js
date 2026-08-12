@@ -221,6 +221,9 @@ async function main() {
   r = await call(modulesHandler, { action: 'practice-start', id: SID, method: 'cramers' });
   ok(r.data.success && r.data.status === 'practice' && !!r.data.matrixA, 'practice-start returns a fresh problem', !!r.data.matrixA);
   const pp = { matrixA: r.data.matrixA, vectorB: r.data.vectorB, targetN: r.data.targetN };
+  // Every practice start must give a different problem (unseeded Math.random).
+  const p2 = await call(modulesHandler, { action: 'practice-start', id: SID, method: 'cramers' });
+  ok(!!p2.data.matrixA && JSON.stringify(p2.data.matrixA) !== JSON.stringify(pp.matrixA), 'practice problems are different each time', !!p2.data.matrixA);
   const pSteps = getSteps('cramers', pp);
   const pAns = {};
   let pOk = true;

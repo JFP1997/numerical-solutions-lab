@@ -347,6 +347,38 @@
       .fieldgrid { grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); }
       .lms-main { padding: 16px 12px 64px; }
     }
+
+    /* ---- Layout presets (admin) ---- */
+    body.layout-compact .lms-main { max-width: 860px; }
+    body.layout-compact .module-card { padding: 14px; }
+    body.layout-compact .modules { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
+    body.layout-compact .auth-card { padding: 26px 20px; }
+    body.layout-comfortable .lms-main { max-width: 1140px; }
+    body.layout-comfortable .module-card { padding: 22px; }
+    body.layout-comfortable .modules { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+    body.layout-wide .lms-main { max-width: 1400px; }
+    body.layout-wide .module-card { padding: 22px; }
+    body.layout-wide .modules { grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 22px; }
+
+    /* Softer card treatment so panels don't feel heavy / congested */
+    .module-card, .vstep, .system-panel, .problem-panel, .upload-panel { border: 1px solid #eef0f6; }
+    .module-card { border-top-width: 4px; border-top-color: var(--mc, var(--primary)); box-shadow: 0 6px 18px rgba(30, 40, 80, .06); }
+
+    /* ---- Phone ---- */
+    @media (max-width: 600px) {
+      .modules { grid-template-columns: 1fr; }
+      .hero { padding: 16px 14px; }
+      .hero .ring { width: 64px; height: 64px; }
+      .hero .ring span { width: 50px; height: 50px; font-size: 14px; }
+      .topbar { gap: 6px; flex-wrap: wrap; }
+      .tb-title { font-size: 14px; }
+      .cell { width: 44px; padding: 6px 3px; }
+      .lms-main { padding: 14px 10px 64px; }
+      .auth-card { padding: 24px 18px; }
+      .admin-tabs { flex-wrap: wrap; }
+      .tablewrap { overflow-x: auto; }
+      .formula-bar { width: 100%; }
+    }
   </style>
 </head>
 <body>
@@ -396,6 +428,9 @@
       _adminData: null,
       _adminTab: 'overview',
       _actTab: 'catalog',
+      _layout: 'standard',
+      _editSlug: null,
+      _defTouched: false,
       _quizSteps: null,
       // Practice mode (separate from real modules)
       practice: false,
@@ -464,6 +499,77 @@
       ta.value = txt; document.body.appendChild(ta); ta.select();
       try { document.execCommand('copy'); toast('Copied to clipboard.'); } catch (e) { toast('Could not copy.'); }
       document.body.removeChild(ta);
+    }
+
+    // ============================================================
+    // Inactivity monitor: after 5 minutes idle a logout-verification
+    // prompt appears; if there is no response for another 2 minutes
+    // the user is logged out immediately.
+    // ============================================================
+    let _idleLast = 0;
+    let _idlePrompt = false;
+    let _idleLeft = 120;
+    const IDLE_PROMPT_MS = 5 * 60 * 1000;
+
+    function startIdleMonitor() {
+      if (window.__idleStarted) return;
+      window.__idleStarted = true;
+      _idleLast = Date.now();
+      const poke = () => { _idleLast = Date.now(); if (_idlePrompt) dismissIdlePrompt(); };
+      ['mousemove', 'mousedown', 'keydown', 'touchstart', 'scroll', 'click'].forEach(ev =>
+        document.addEventListener(ev, poke, { passive: true }));
+      setInterval(() => {
+        if (!(S.student || S.isAdmin)) return;
+        if (_idlePrompt) {
+          _idleLeft -= 1;
+          const el = document.getElementById('idleLeft');
+          if (el) {
+            const mm = String(Math.floor(Math.max(0, _idleLeft) / 60)).padStart(2, '0');
+            const ss = String(Math.max(0, _idleLeft) % 60).padStart(2, '0');
+            el.textContent = mm + ':' + ss;
+          }
+          if (_idleLeft <= 0) logout(true);
+          return;
+        }
+        if (Date.now() - _idleLast >= IDLE_PROMPT_MS) showIdlePrompt();
+      }, 1000);
+    }
+    function showIdlePrompt() {
+      _idlePrompt = true; _idleLeft = 120;
+      let ov = document.getElementById('idleModal');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'idleModal';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,20,40,.6);z-index:90;display:grid;place-items:center;padding:20px;';
+        ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:420px;width:100%;padding:24px;text-align:center;box-shadow:0 20px 60px rgba(0,0,0,.4)">' +
+          '<div style="font-size:44px">⏰</div><h3 style="margin:10px 0 6px">Are you still there?</h3>' +
+          '<p class="muted" style="margin-bottom:12px">For your security, you will be logged out if there is no activity.</p>' +
+          '<div style="font-size:30px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums;margin-bottom:16px" id="idleLeft">02:00</div>' +
+          '<button class="btn primary block" onclick="dismissIdlePrompt()">I’m still here</button></div>';
+        document.body.appendChild(ov);
+      }
+      ov.style.display = 'grid';
+    }
+    function dismissIdlePrompt() {
+      _idlePrompt = false; _idleLast = Date.now();
+      const o = document.getElementById('idleModal');
+      if (o) o.style.display = 'none';
+    }
+
+    // ---------- Layout presets ----------
+    function setLayout(name) {
+      const valid = ['compact', 'standard', 'comfortable', 'wide'];
+      const n = valid.includes(name) ? name : 'standard';
+      S._layout = n;
+      document.body.classList.remove('layout-compact', 'layout-comfortable', 'layout-wide');
+      if (n !== 'standard') document.body.classList.add('layout-' + n);
+      try { localStorage.setItem('numsol_layout', n); } catch (e) {}
+      if (S.view === 'admin') renderAdmin();
+    }
+    function applySavedLayout() {
+      let n = 'standard';
+      try { n = localStorage.getItem('numsol_layout') || 'standard'; } catch (e) {}
+      setLayout(['compact', 'standard', 'comfortable', 'wide'].includes(n) ? n : 'standard');
     }
 
     // ---------- Sidebar (autohide) ----------
@@ -707,6 +813,8 @@
             S.staff = { username: u, name: res.adminName || u, data: res.data };
             S._adminData = res.data || null;
             S._adminUser = u; S._adminPass = p;
+            try { sessionStorage.setItem('numsol_session', JSON.stringify({ kind: 'admin', username: u, password: p })); } catch (e) {}
+            startIdleMonitor();
             setView('admin');
             toast('Welcome, ' + (res.adminName || u) + '!');
           } else {
@@ -725,6 +833,9 @@
           if (res.success) {
             S.student = res;
             try { localStorage.setItem('numsol_id', id); } catch (e) {}
+            // Keep the user signed in across a page refresh (sessionStorage).
+            try { sessionStorage.setItem('numsol_session', JSON.stringify({ kind: 'student', id: id, password: password })); } catch (e) {}
+            startIdleMonitor();
             go('home');
             toast('Welcome, ' + res.firstName + '!');
           } else {
@@ -759,18 +870,21 @@
         .registerStudent(id, f, l, pwd);
     }
 
-    function logout() {
+    function logout(fromInactivity) {
       stopTimer();
       // Leaving mid-module forfeits the attempt so the accumulated score is recorded.
       if (S.view === 'activity' && S.activity && S.student) forfeitAttempt();
       try { localStorage.removeItem('numsol_id'); } catch (e) {}
+      try { sessionStorage.removeItem('numsol_session'); } catch (e) {}
       S.student = null; S.activity = null; S.problem = null; S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.revealed = {}; S.stepAttempts = {};
       S.pendingFile = null; S.lastResult = null; S.review = null; S.timerExpired = false; S.deadline = null; S.tabSwitches = 0; S.timerStopped = false;
       S.practice = false; S.practiceSlug = ''; S.practiceAnswers = {}; S.practiceStatus = {}; S.practiceFeedback = {}; S.practiceRevealed = {}; S.practiceShow = {}; S.practiceResult = null;
       S.resetToken = ''; S.resetId = ''; S._avatarData = null; S._reviewStar = 5;
       S.isAdmin = false; S.staff = null; S._adminData = null; S._adminUser = ''; S._adminPass = '';
       S.loginMode = 'student';
+      dismissIdlePrompt();
       setView('login');
+      if (fromInactivity) toast('Logged out due to inactivity.');
     }
 
     // ---------- Home ----------
@@ -1002,13 +1116,23 @@
         let body = '';
         if (isActive) {
           const reveal = showAns ? S.practiceRevealed[s.key] : null;
+          const lastKey = steps.length ? Number(steps[steps.length - 1].key) : Number(s.key);
+          const nextLabel = (Number(s.key) === lastKey) ? 'Finish →' : 'Next →';
+          let actions = '';
+          if (showAns) {
+            actions = `
+              <button class="btn ghost" onclick="practiceHide(${s.key})">🙈 Hide answer</button>
+              <button class="btn success" onclick="practiceNext(${s.key})">${nextLabel}</button>`;
+          } else if (done) {
+            actions = `<button class="btn success" onclick="practiceNext(${s.key})">${nextLabel}</button>`;
+          } else {
+            actions = `
+              <button class="btn primary" onclick="practiceCheck(${s.key})">Check</button>
+              <button class="btn ghost" onclick="practiceShow(${s.key})">💡 Show answer</button>`;
+          }
           body = `<div class="vstep-body">
             ${practiceStepBody(s, reveal)}
-            <div class="vstep-actions">
-              <button class="btn primary" onclick="practiceCheck(${s.key})">Check</button>
-              <button class="btn ghost" onclick="practiceShow(${s.key})">💡 Show answer</button>
-              ${done ? '<button class="btn success" onclick="practiceNext(' + s.key + ')">Next →</button>' : ''}
-            </div>
+            <div class="vstep-actions">${actions}</div>
           </div>`;
         } else if (done) {
           body = '<div class="vstep-body"><div class="reveal-note" style="background:#dcfce7;border-color:#bbf7d0;color:#166534">✓ Correct</div></div>';
@@ -1058,11 +1182,28 @@
         else if (cells[k] === false) inp.classList.add('bad');
       });
     }
-    function practiceShow(step) { S.practiceShow[step] = true; renderPractice(); }
+    function practiceShow(step) {
+      // Fetch the correct values even if the student hasn't checked yet, so
+      // "Show answer" works on every module and every step.
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          S.practiceRevealed[step] = (res && res.correctValues) || {};
+          S.practiceShow[step] = true;
+          renderPractice();
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .practiceValidate(S.student.id, S.practiceSlug, step, S.practiceAnswers[step] || {}, S.practiceProblem.matrixA, S.practiceProblem.vectorB, S.practiceProblem.targetN);
+    }
+    function practiceHide(step) { S.practiceShow[step] = false; renderPractice(); }
     function practiceNext(step) {
       const keys = (S.definition.steps || []).map(s => Number(s.key)).sort((a, b) => a - b);
       const idx = keys.indexOf(Number(step));
-      S.currentStep = (idx >= 0 && idx < keys.length - 1) ? keys[idx + 1] : Number(step);
+      const next = (idx >= 0 && idx < keys.length - 1) ? keys[idx + 1] : Number(step);
+      if (next === Number(step)) { practiceFinish(); return; } // last step -> finish
+      delete S.practiceShow[step];
+      S.currentStep = next;
       renderPractice();
     }
     function practiceFinish() {
@@ -1779,6 +1920,12 @@
       if (S.stepStatus[stepKey] === 'wrong') { delete S.stepStatus[stepKey]; delete S.feedback[stepKey]; delete S.stepAttempts[stepKey]; }
     });
 
+    // If the admin manually edits the definition JSON, the builder's config fields
+    // (time/attempts/grades) must not silently override their change on save.
+    document.addEventListener('input', (e) => {
+      if (e.target && e.target.id === 'actDef') S._defTouched = true;
+    });
+
     // ---------- Upload ----------
     function onFileSelected(input) {
       const file = input.files && input.files[0];
@@ -2067,9 +2214,29 @@
         });
         accountsHTML += '</tbody></table></div>';
       }
+      const layoutRow = `
+        <div class="admin-tabs">
+          <span class="muted" style="font-size:12px;align-self:center">🎨 Layout:</span>
+          <button class="admin-tab ${(S._layout || 'standard') === 'compact' ? 'active' : ''}" onclick="setLayout('compact')">Compact</button>
+          <button class="admin-tab ${(S._layout || 'standard') === 'standard' ? 'active' : ''}" onclick="setLayout('standard')">Standard</button>
+          <button class="admin-tab ${(S._layout || 'standard') === 'comfortable' ? 'active' : ''}" onclick="setLayout('comfortable')">Comfortable</button>
+          <button class="admin-tab ${(S._layout || 'standard') === 'wide' ? 'active' : ''}" onclick="setLayout('wide')">Wide</button>
+        </div>`;
+      const resetPwdPanel = `
+        <details id="resetPwdPanel" class="admin-details">
+          <summary>🔑 Reset a password (students or admins)</summary>
+          <div class="resetbox">
+            <input id="rpId" placeholder="Student / admin ID">
+            <input id="rpNew" type="password" placeholder="New password (min 6)">
+            <input id="rpNew2" type="password" placeholder="Confirm password">
+            <button class="btn primary sm" onclick="doResetPassword()">Reset password</button>
+          </div>
+        </details>`;
       return `
+        ${layoutRow}
         ${resetBox}
         ${addForm}
+        ${resetPwdPanel}
         <div class="admin-tabs">
           <button class="admin-tab" onclick="exportAccountsCSV()">⬇ Accounts CSV</button>
           <button class="admin-tab" onclick="exportSubmissionsCSV()">⬇ Submissions CSV</button>
@@ -2232,6 +2399,7 @@
             '<td>' + (a.kind === 'quiz' ? 'Quiz' : 'Linear System') + '</td><td>' + nSteps + '</td>' +
             '<td>' + (a.status === 'active' ? '✅ active' : '⛔ archived') + '</td>' +
             '<td><button class="btn ghost sm" onclick="adminPreviewActivity(\'' + a.slug + '\')">👁 Preview</button> ' +
+            '<button class="btn primary sm" onclick="adminEditActivity(\'' + a.slug + '\')">✏️ Edit</button> ' +
             (a.status === 'active'
               ? '<button class="btn ghost sm" onclick="adminArchive(\'' + a.slug + '\')">Archive</button>'
               : '<button class="btn ghost sm" onclick="adminArchive(\'' + a.slug + '\', true)">Restore</button>') + '</td></tr>';
@@ -2259,6 +2427,7 @@ Return the JSON now.`;
     function addActivityForm() {
       return `
         <h3 style="margin:18px 0 8px">Add / Edit Activity</h3>
+        ${S._editSlug ? '<div class="b-ok" style="margin:6px 0">✏️ Editing <b>' + esc(S._editSlug) + '</b> — save to update it, or change the slug to save as a copy.</div>' : ''}
         <div class="builder">
           <div class="b-panel">
             <h4>Step 1 — Quick start (easiest)</h4>
@@ -2291,6 +2460,7 @@ Return the JSON now.`;
               <div class="b-field"><span>Kind</span><select id="actKind"><option value="linear-system">Linear System</option><option value="quiz">Quiz</option></select></div>
               <div class="b-field"><span>Time (min)</span><input id="qkTime" type="number" value="20" min="1" style="width:80px"></div>
               <div class="b-field"><span>Attempts</span><input id="qkLimit" type="number" value="3" min="1" style="width:80px"></div>
+              <div class="b-field"><span>Grades</span><input id="actGrades" value="100, 75, 60" placeholder="100, 75, 60" style="width:110px"></div>
             </div>
 
             <h4 style="margin-top:16px">Step 3 — Definition JSON <span class="muted">(auto-filled; edit for fine control)</span></h4>
@@ -2395,11 +2565,23 @@ Return the JSON now.`;
       const slug = document.getElementById('actSlug').value.trim();
       const title = document.getElementById('actTitle').value.trim();
       if (!slug || !title) return toast('Title and slug are required.');
+      // Apply the builder's config controls (time / attempts / grades) unless the
+      // admin edited the JSON directly — then the JSON is the source of truth.
+      if (!S._defTouched) {
+        def.config = def.config || {};
+        const qkTime = Number((document.getElementById('qkTime') || {}).value);
+        const qkLimit = Number((document.getElementById('qkLimit') || {}).value);
+        const gradesEl = document.getElementById('actGrades');
+        const grades = gradesEl ? String(gradesEl.value).split(',').map(s => Number(String(s).trim())).filter(n => isFinite(n)) : [];
+        if (qkTime > 0) def.config.timeLimitMinutes = qkTime;
+        if (qkLimit > 0) def.config.attemptLimit = qkLimit;
+        if (grades.length) def.config.attemptGrades = grades;
+      }
       setLoading(true);
       google.script.run
         .withSuccessHandler(res => {
           setLoading(false);
-          if (res.success) { toast('Activity saved: ' + (res.slug || slug)); refreshAdmin(); }
+          if (res.success) { toast('Activity saved: ' + (res.slug || slug)); S._editSlug = null; refreshAdmin(); }
           else toast(res.message || 'Could not save activity.');
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
@@ -2492,24 +2674,53 @@ Return the JSON now.`;
         .withSuccessHandler(res => {
           setLoading(false);
           if (res && res.success && res.activity) {
-            const a = res.activity;
-            document.getElementById('actDef').value = JSON.stringify(a.definition || {}, null, 2);
-            document.getElementById('actTitle').value = a.title || '';
-            document.getElementById('actDesc').value = a.description || '';
-            document.getElementById('actIcon').value = a.icon || '▸';
-            document.getElementById('actColor').value = a.color || '#4f46e5';
-            document.getElementById('actKind').value = 'linear-system';
-            if (document.getElementById('actTopic')) document.getElementById('actTopic').value = a.topic || 'System of Linear Equations';
-            if (document.getElementById('actUsage')) document.getElementById('actUsage').value = a.usage_instructions || DEFAULT_USAGE_TEXT;
-            const slugEl = document.getElementById('actSlug');
-            slugEl.value = '';
-            slugEl.placeholder = a.slug + '-copy';
-            toast('Loaded "' + a.title + '" — set a new slug, then Preview / Save.');
-            validateActivityJSON();
+            fillActivityForm(res.activity, false);
+            toast('Loaded "' + res.activity.title + '" — set a new slug, then Preview / Save.');
           } else toast((res && res.message) || 'Could not load that method.');
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
         .getActivityDefinition(solver);
+    }
+
+    // Fill the builder form from an activity (used by "Load & rename" and "✏️ Edit").
+    function fillActivityForm(a, editing) {
+      if (!a) return;
+      S._defTouched = false;
+      const def = a.definition || {};
+      const defEl = document.getElementById('actDef'); if (!defEl) return;
+      defEl.value = JSON.stringify(def, null, 2);
+      document.getElementById('actTitle').value = a.title || '';
+      document.getElementById('actDesc').value = a.description || '';
+      document.getElementById('actIcon').value = a.icon || '▸';
+      document.getElementById('actColor').value = a.color || '#4f46e5';
+      document.getElementById('actKind').value = a.kind || 'linear-system';
+      const slugEl = document.getElementById('actSlug');
+      if (slugEl) {
+        slugEl.value = editing ? (a.slug || '') : '';
+        slugEl.placeholder = editing ? '' : (a.slug + '-copy');
+      }
+      if (document.getElementById('actTopic')) document.getElementById('actTopic').value = a.topic || 'System of Linear Equations';
+      if (document.getElementById('actUsage')) document.getElementById('actUsage').value = a.usage_instructions || DEFAULT_USAGE_TEXT;
+      const cfg = def.config || {};
+      const t = document.getElementById('qkTime'); if (t) t.value = cfg.timeLimitMinutes || 20;
+      const l = document.getElementById('qkLimit'); if (l) l.value = cfg.attemptLimit || 3;
+      const g = document.getElementById('actGrades'); if (g) g.value = (cfg.attemptGrades || [100, 75, 60]).join(', ');
+      validateActivityJSON();
+    }
+    // Admin: edit an existing activity — loads it into the builder, ready to save.
+    function adminEditActivity(slug) {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success && res.activity) {
+            S._editSlug = slug;
+            setActTab('builder');
+            setTimeout(() => { fillActivityForm(res.activity, true); toast('Editing "' + res.activity.title + '" — make your changes, Preview, then Save.'); }, 60);
+          } else toast((res && res.message) || 'Could not load activity.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .getActivityDefinition(slug);
     }
 
     // ---- Guided quiz builder (no JSON needed) ----
@@ -2615,14 +2826,27 @@ Return the JSON now.`;
     function adminResetPwdRow(i) {
       const acct = (S._adminData.accounts || [])[i];
       if (!acct) return;
-      const np = prompt('New password for ' + acct[0] + ' (' + acct[1] + ' ' + acct[2] + '):', '');
-      if (np == null) return;
-      if (np.length < 6) return toast('Password must be at least 6 characters.');
+      openResetPanel(acct[0]);
+    }
+    function openResetPanel(id) {
+      const d = document.getElementById('resetPwdPanel');
+      const inp = document.getElementById('rpId');
+      if (inp) inp.value = id || '';
+      if (d) d.open = true;
+      const f = document.getElementById('rpNew');
+      if (f) f.focus();
+    }
+    function doResetPassword() {
+      const id = ((document.getElementById('rpId') || {}).value || '').trim();
+      const p1 = (document.getElementById('rpNew') || {}).value || '';
+      const p2 = (document.getElementById('rpNew2') || {}).value || '';
+      if (!id || p1.length < 6) return toast('Enter an ID and a new password (min 6 characters).');
+      if (p1 !== p2) return toast('Passwords do not match.');
       setLoading(true);
       google.script.run
-        .withSuccessHandler(res => { setLoading(false); if (res.success) { toast('Password reset.'); refreshAdmin(); } else toast(res.message || 'Reset failed.'); })
+        .withSuccessHandler(res => { setLoading(false); if (res && res.success) { toast('Password reset for ' + id + '.'); refreshAdmin(); } else toast((res && res.message) || 'Reset failed.'); })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminResetPassword(S._adminUser, S._adminPass, acct[0], np);
+        .adminResetPassword(S._adminUser, S._adminPass, id, p1);
     }
     function adminAddAccount() {
       const id = document.getElementById('addId').value.trim();
@@ -2660,6 +2884,7 @@ Return the JSON now.`;
 
     // ---------- Boot ----------
     window.addEventListener('load', () => {
+      applySavedLayout();
       setLoading(true);
       // Password-reset links arrive as /?reset=TOKEN&id=ID.
       const params = new URLSearchParams(location.search);
@@ -2668,6 +2893,40 @@ Return the JSON now.`;
       if (rt && rid) {
         S.resetToken = rt; S.resetId = rid;
         setLoading(false); setView('resetpass');
+        return;
+      }
+      // Keep the user signed in across a page refresh: restore the session that
+      // was saved to sessionStorage on login (it clears when the tab closes).
+      let sess = null;
+      try { sess = JSON.parse(sessionStorage.getItem('numsol_session') || 'null'); } catch (e) {}
+      if (sess && sess.kind === 'student' && sess.id && sess.password) {
+        google.script.run
+          .withSuccessHandler(res => {
+            setLoading(false);
+            if (res && res.success) {
+              S.student = res; S.email = res.email || '';
+              startIdleMonitor();
+              go('home');
+            } else { try { sessionStorage.removeItem('numsol_session'); } catch (e) {} setView('login'); }
+          })
+          .withFailureHandler(() => { setLoading(false); setView('login'); })
+          .getDashboardData(sess.id, sess.password);
+        return;
+      }
+      if (sess && sess.kind === 'admin' && sess.username && sess.password) {
+        google.script.run
+          .withSuccessHandler(res => {
+            setLoading(false);
+            if (res && res.success) {
+              S.isAdmin = true;
+              S.staff = { username: sess.username, name: res.adminName || sess.username, data: res.data };
+              S._adminData = res.data || null; S._adminUser = sess.username; S._adminPass = sess.password;
+              startIdleMonitor();
+              setView('admin');
+            } else { try { sessionStorage.removeItem('numsol_session'); } catch (e) {} setView('login'); }
+          })
+          .withFailureHandler(() => { setLoading(false); setView('login'); })
+          .adminLogin(sess.username, sess.password);
         return;
       }
       google.script.run
