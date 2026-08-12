@@ -185,14 +185,16 @@ async function main() {
   ok(Math.abs(Number(setup.eq_r0_x1) - (-itP.matrixA[0][1])) < 1e-9, 'setup coefficients are NEGATED (transposed to the other side)');
   ok(Math.abs(Number(setup.eq_r0_C) - itP.vectorB[0]) < 1e-9, 'setup constant is b_i');
 
-  console.log('\n== 13. FORGOT + RESET PASSWORD (custom email flow) ==');
+  console.log('\n== 13. FORGOT + RESET PASSWORD (Supabase email flow) ==');
   r = await call(authHandler, { action: 'forgot', q: SID });
-  ok(r.data.success === true, 'forgot password issues a token', r.data);
-  const { data: pr } = await supabase.from('password_resets').select('*').eq('account_id', SID).order('id', { ascending: false }).limit(1).maybeSingle();
-  ok(!!pr && !pr.used, 'reset token stored (unused)', !!pr);
-  if (pr) {
-    r = await call(authHandler, { action: 'resetpassword', token: pr.token, id: SID, password: 'reset789' });
-    ok(r.data.success, 'reset password with token', r.data);
+  ok(r.data.success === true, 'forgot issues a Supabase recovery link', r.data);
+  ok(!!r.data.devLink, 'forgot returns a recovery link (dev fallback)', !!r.data.devLink);
+  let th = '';
+  try { th = new URL(r.data.devLink).searchParams.get('token') || ''; } catch (e) {}
+  ok(!!th, 'recovery link carries a token', !!th);
+  if (th) {
+    r = await call(authHandler, { action: 'resetpassword', tokenHash: th, password: 'reset789' });
+    ok(r.data.success, 'reset password via Supabase recovery token', r.data);
     r = await call(authHandler, { action: 'login', id: SID, password: 'reset789' });
     ok(r.data.success, 'student logs in with the reset password', r.data && r.data.message);
   }
@@ -201,6 +203,11 @@ async function main() {
   r = await call(authHandler, { action: 'updateprofile', id: SID, password: 'reset789', firstName: 'Audit2', lastName: 'Renamed', email: 'audit@example.com' });
   ok(r.data.success && r.data.firstName === 'Audit2', 'update profile (name/email)', r.data);
   r = await call(authHandler, { action: 'uploadavatar', id: SID, password: 'reset789', fileData: PNG, oldName: 'me.png', mimeType: 'image/png' });
+  // Free-tier storage can occasionally rate-limit during the audit's upload burst — retry once.
+  if (!(r.data && r.data.success)) {
+    await new Promise((resolve) => setTimeout(resolve, 3000));
+    r = await call(authHandler, { action: 'uploadavatar', id: SID, password: 'reset789', fileData: PNG, oldName: 'me.png', mimeType: 'image/png' });
+  }
   ok(r.data.success && /^https?:\/\//.test(r.data.avatarUrl || ''), 'avatar uploaded + URL set', r.data.avatarUrl);
   r = await call(authHandler, { action: 'changepassword', id: SID, currentPassword: 'reset789', newPassword: 'final321' });
   ok(r.data.success, 'change password from profile', r.data);

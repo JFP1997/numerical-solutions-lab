@@ -445,6 +445,8 @@
       // Password reset flow
       resetToken: '',
       resetId: '',
+      resetTokenHash: '',
+      resetAccessToken: '',
       // Reviews
       reviews: [],
       practiceShow: {},
@@ -879,7 +881,7 @@
       S.student = null; S.activity = null; S.problem = null; S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.revealed = {}; S.stepAttempts = {};
       S.pendingFile = null; S.lastResult = null; S.review = null; S.timerExpired = false; S.deadline = null; S.tabSwitches = 0; S.timerStopped = false;
       S.practice = false; S.practiceSlug = ''; S.practiceAnswers = {}; S.practiceStatus = {}; S.practiceFeedback = {}; S.practiceRevealed = {}; S.practiceShow = {}; S.practiceResult = null;
-      S.resetToken = ''; S.resetId = ''; S._avatarData = null; S._reviewStar = 5;
+      S.resetToken = ''; S.resetId = ''; S.resetTokenHash = ''; S.resetAccessToken = ''; S._avatarData = null; S._reviewStar = 5;
       S.isAdmin = false; S.staff = null; S._adminData = null; S._adminUser = ''; S._adminPass = '';
       S.loginMode = 'student';
       dismissIdlePrompt();
@@ -1250,7 +1252,7 @@
         <div class="auth-wrap"><div class="auth-card">
           <div class="auth-logo">🔑</div>
           <h1>Forgot password</h1>
-          <p class="muted">Enter your student ID or the email on your account. We'll email you a reset link.</p>
+          <p class="muted">Enter your student ID or the email on your account. We'll email you a reset link (sent by Supabase).</p>
           <form onsubmit="event.preventDefault(); doForgot();">
             <label>Student ID or email</label>
             <input id="forgotQ" placeholder="01-2526-123456 or you@school.edu" autocomplete="off">
@@ -1271,7 +1273,7 @@
           const r = document.getElementById('forgotResult');
           if (res && res.success) {
             r.innerHTML = '<p class="msg">' + esc(res.message || '') + '</p>' +
-              (res.devLink ? '<p class="msg">Dev mode (no email provider configured): <a href="' + esc(res.devLink) + '">open the reset link</a></p>' : '');
+              (res.devLink ? '<p class="msg">The reset email could not be sent to that address — use this link instead: <a href="' + esc(res.devLink) + '">open the reset link</a></p>' : '');
           } else {
             r.innerHTML = '<p class="msg">' + esc((res && res.message) || 'Unable to send the reset link.') + '</p>';
           }
@@ -1286,7 +1288,7 @@
         <div class="auth-wrap"><div class="auth-card">
           <div class="auth-logo">🔐</div>
           <h1>Reset password</h1>
-          <p class="muted">Set a new password for student ID: <b>${esc(S.resetId)}</b></p>
+          <p class="muted">${S.resetId ? 'Set a new password for student ID: <b>' + esc(S.resetId) + '</b>' : 'Enter a new password for your account — your reset link has been verified.'}</p>
           <form onsubmit="event.preventDefault(); doResetPass();">
             <label>New password <span class="muted">(min 6)</span></label>
             <input id="rpwd" type="password" autocomplete="new-password">
@@ -1305,14 +1307,16 @@
       if (p1.length < 6) return toast('Password must be at least 6 characters.');
       if (p1 !== p2) return toast('Passwords do not match.');
       setLoading(true);
-      google.script.run
+      const call = google.script.run
         .withSuccessHandler(res => {
           setLoading(false);
-          if (res && res.success) { toast(res.message || 'Password updated.'); S.resetToken = ''; S.resetId = ''; setView('login'); }
+          if (res && res.success) { toast(res.message || 'Password updated.'); S.resetToken = ''; S.resetId = ''; S.resetTokenHash = ''; S.resetAccessToken = ''; setView('login'); }
           else { const r = document.getElementById('resetResult'); if (r) r.innerHTML = '<p class="msg">' + esc((res && res.message) || 'Reset failed.') + '</p>'; }
         })
-        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .resetPassword(S.resetToken, S.resetId, p1);
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); });
+      if (S.resetTokenHash) call.resetPasswordSupabase(S.resetTokenHash, p1);
+      else if (S.resetAccessToken) call.resetPasswordAccess(S.resetAccessToken, p1);
+      else call.resetPassword(S.resetToken, S.resetId, p1);
     }
 
     // ---- Profile ----
@@ -2886,12 +2890,31 @@ Return the JSON now.`;
     window.addEventListener('load', () => {
       applySavedLayout();
       setLoading(true);
-      // Password-reset links arrive as /?reset=TOKEN&id=ID.
+      // Password-reset links arrive as /?reset=TOKEN&id=ID (legacy custom flow).
       const params = new URLSearchParams(location.search);
       const rt = params.get('reset');
       const rid = params.get('id');
       if (rt && rid) {
         S.resetToken = rt; S.resetId = rid;
+        setLoading(false); setView('resetpass');
+        return;
+      }
+      // Supabase recovery: /?supabase_reset=1&token=HASH (dev link) or ?token_hash=HASH.
+      const th = params.get('token_hash') || params.get('token');
+      if (th) {
+        S.resetTokenHash = th;
+        setLoading(false); setView('resetpass');
+        return;
+      }
+      // Supabase recovery landing with an implicit session in the URL hash
+      // (the email link goes through Supabase's verify endpoint first).
+      let hashParams = {};
+      try {
+        const h = location.hash || '';
+        if (h.charAt(0) === '#') hashParams = Object.fromEntries(new URLSearchParams(h.slice(1)));
+      } catch (e) {}
+      if (hashParams.type === 'recovery' && hashParams.access_token) {
+        S.resetAccessToken = hashParams.access_token;
         setLoading(false); setView('resetpass');
         return;
       }

@@ -1,7 +1,7 @@
 // /api/auth — session, register, login, forgot/reset password, profile
 import crypto from 'node:crypto';
-import { supabase, json, envReady, makeSalt, hashPassword, verifyPassword, REQUIRE_APPROVAL, MIN_PASSWORD_LEN } from '../lib/db.js';
-import { appBaseUrl, sendEmail, resetEmailHtml } from '../lib/email.js';
+import { supabase, authClient, json, envReady, makeSalt, hashPassword, verifyPassword, REQUIRE_APPROVAL, MIN_PASSWORD_LEN } from '../lib/db.js';
+import { appBaseUrl } from '../lib/email.js';
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -18,7 +18,7 @@ export default async function handler(req, res) {
     return json(res, 200, { email });
   }
 
-  // FORGOT PASSWORD — issue a reset token and email a custom reset link.
+  // FORGOT PASSWORD — send the reset email through Supabase Auth (their mailer).
   if (action === 'forgot') {
     const q = String(body.q || '').trim();
     if (!q) return json(res, 200, { success: false, message: 'Enter your student ID or email.' });
@@ -28,38 +28,106 @@ export default async function handler(req, res) {
     if (!acc || !acc.email) {
       return json(res, 200, { success: false, message: 'If that account exists and has an email on file, a reset link has been sent.' });
     }
-    const token = crypto.randomBytes(32).toString('hex');
-    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
-    await supabase.from('password_resets').insert({ account_id: acc.id, token, expires_at: expiresAt });
-    const resetUrl = appBaseUrl() + '/?reset=' + token + '&id=' + encodeURIComponent(acc.id);
-    const emailRes = await sendEmail(acc.email, 'Reset your password — Numerical Solutions Lab', resetEmailHtml(`${acc.first_name} ${acc.last_name}`.trim() || acc.id, resetUrl));
-    console.log('[auth] forgot-password for ' + acc.id + (emailRes.ok ? ' (email sent)' : ' (' + emailRes.reason + ')'));
+    // Make sure the account exists in Supabase Auth so its mailer can send the reset email.
+    // If it already exists, createUser returns an "already registered" error — that is fine.
+    const seeded = await supabase.auth.admin.createUser({
+      email: acc.email,
+      password: crypto.randomBytes(18).toString('hex'),
+      email_confirm: true,
+      user_metadata: { account_id: acc.id },
+    });
+    if (seeded.error && !/already registered/i.test(seeded.error.message || '')) {
+      console.log('[auth] forgot: auth-user sync warning for ' + acc.id + ' -> ' + seeded.error.message);
+    }
+    const redirectTo = appBaseUrl() + '/?supabase_reset=1';
+    const mail = await authClient().auth.resetPasswordForEmail(acc.email, { redirectTo });
+    // Dev / offline fallback: if the mailer refused (e.g. unreachable or disposable email),
+    // also generate the recovery link so a dev link can be shown.
+    let devLink;
+    if (mail.error) {
+      const gl = await supabase.auth.admin.generateLink({ type: 'recovery', email: acc.email, options: { redirectTo } });
+      const link = gl.data && gl.data.properties && gl.data.properties.action_link;
+      const hash = link ? new URL(link).searchParams.get('token') || '' : '';
+      if (hash) devLink = appBaseUrl() + '/?supabase_reset=1&token=' + encodeURIComponent(hash);
+    }
+    console.log('[auth] supabase forgot-password for ' + acc.id + (mail.error ? ' (mailer: ' + (mail.error.message || mail.error.status) + ')' : ' (email sent)'));
     return json(res, 200, {
       success: true,
-      devLink: emailRes.ok ? undefined : resetUrl, // shown only when no email provider is configured
-      message: emailRes.ok
-        ? 'A password-reset link has been emailed to your account.'
-        : 'Reset link generated, but no email provider is configured. The link is shown below for this deployment (dev).',
+      devLink, // shown only when the mailer couldn't send
+      message: mail.error
+        ? 'The reset email could not be sent to that address, but a reset link is shown below for this deployment.'
+        : 'A password-reset link has been emailed to your account.',
     });
   }
 
-  // RESET PASSWORD (from the emailed token).
+  // RESET PASSWORD — Supabase recovery link (token_hash or access_token) or legacy token.
   if (action === 'resetpassword') {
-    const token = String(body.token || '').trim();
-    const id = String(body.id || '').trim();
     const pwd = String(body.password || '');
-    if (!token || !id || pwd.length < MIN_PASSWORD_LEN) {
-      return json(res, 200, { success: false, message: 'Invalid reset link or password too short (min ' + MIN_PASSWORD_LEN + ').' });
+    if (pwd.length < MIN_PASSWORD_LEN) {
+      return json(res, 200, { success: false, message: 'Password too short (min ' + MIN_PASSWORD_LEN + ').' });
     }
-    const { data: rec } = await supabase.from('password_resets').select('*').eq('token', token).eq('account_id', id).maybeSingle();
-    if (!rec || rec.used || new Date(rec.expires_at).getTime() < Date.now()) {
-      return json(res, 200, { success: false, message: 'This reset link is invalid or has expired.' });
+    const tokenHash = String(body.tokenHash || body.token_hash || '').trim();
+    const accessToken = String(body.accessToken || '').trim();
+    let authUser = null;
+    if (tokenHash) {
+      // Recovery link from the Supabase email (token_hash landing or our dev link).
+      const v = await authClient().auth.verifyOtp({ type: 'recovery', token_hash: tokenHash });
+      if (v.error || !v.data || !v.data.user) {
+        return json(res, 200, { success: false, message: 'This reset link is invalid or has expired.' });
+      }
+      authUser = v.data.user;
+    } else if (accessToken) {
+      // Recovery landing after Supabase verified the email link (implicit session in the URL hash).
+      const u = await authClient().auth.getUser(accessToken);
+      if (u.error || !u.data || !u.data.user) {
+        return json(res, 200, { success: false, message: 'This reset session is invalid or has expired.' });
+      }
+      authUser = u.data.user;
+    } else if (body.token && body.id) {
+      // Legacy emailed token (custom flow, kept for old reset links).
+      const token = String(body.token).trim();
+      const id = String(body.id).trim();
+      const { data: rec } = await supabase.from('password_resets').select('*').eq('token', token).eq('account_id', id).maybeSingle();
+      if (!rec || rec.used || new Date(rec.expires_at).getTime() < Date.now()) {
+        return json(res, 200, { success: false, message: 'This reset link is invalid or has expired.' });
+      }
+      const salt = makeSalt();
+      const hash = hashPassword(pwd, salt);
+      const { error } = await supabase.from('accounts').update({ password_salt: salt, password_hash: hash, updated_at: new Date().toISOString() }).eq('id', id);
+      if (error) return json(res, 500, { success: false, message: 'Could not update the password.' });
+      await supabase.from('password_resets').update({ used: true }).eq('id', rec.id);
+      return json(res, 200, { success: true, message: 'Password updated — you can now log in.' });
+    } else {
+      return json(res, 200, { success: false, message: 'Invalid reset link.' });
     }
+
+    // Update the Supabase Auth password so the Auth-side record matches too.
+    const up = await supabase.auth.admin.updateUserById(authUser.id, { password: pwd });
+    if (up.error) return json(res, 500, { success: false, message: 'Could not update the password.' });
+
+    // Update our accounts table so the custom login uses the new password.
+    // Prefer the account's email (the reset link was sent to it); fall back to
+    // the account_id recorded on the Supabase Auth user.
+    const meta = authUser.user_metadata || {};
+    const accEmail = String(authUser.email || '').toLowerCase();
+    const accId = meta.account_id || null;
     const salt = makeSalt();
     const hash = hashPassword(pwd, salt);
-    const { error } = await supabase.from('accounts').update({ password_salt: salt, password_hash: hash, updated_at: new Date().toISOString() }).eq('id', id);
-    if (error) return json(res, 500, { success: false, message: 'Could not update the password.' });
-    await supabase.from('password_resets').update({ used: true }).eq('id', rec.id);
+    const patch = { password_salt: salt, password_hash: hash, updated_at: new Date().toISOString() };
+    let upd = null;
+    let matchedId = null;
+    if (accEmail) {
+      upd = await supabase.from('accounts').update(patch).ilike('email', accEmail);
+      if (!upd.error) {
+        const m = await supabase.from('accounts').select('id').ilike('email', accEmail).maybeSingle();
+        if (m.data) matchedId = m.data.id;
+      }
+    } else if (accId) {
+      upd = await supabase.from('accounts').update(patch).eq('id', accId);
+      matchedId = accId;
+    }
+    if (upd && upd.error) return json(res, 500, { success: false, message: 'Could not update the account password.' });
+    if (matchedId) await supabase.from('password_resets').update({ used: true }).eq('account_id', matchedId);
     return json(res, 200, { success: true, message: 'Password updated — you can now log in.' });
   }
 

@@ -143,12 +143,14 @@ Copy `.env.example` → `.env.local` and fill in:
 | `SUPABASE_SERVICE_ROLE_KEY` | Same page → `service_role` secret key (server-side only) |
 | `ADMIN_PIN` | Your instructor portal PIN (default `Iron450`) |
 | `REQUIRE_APPROVAL` | `true` = new students need admin approval |
-| `RESEND_API_KEY` | Resend Dashboard → API Keys (`re_…`) — enables the custom password-reset email |
-| `EMAIL_FROM` | Sender for reset emails, e.g. `Numerical Solutions Lab <onboarding@resend.dev>` |
 | `APP_URL` | Public base URL for reset links (default `https://numerical-solutions-lab.vercel.app`) |
 
-If `RESEND_API_KEY` is **not** set, forgot-password still works but the reset
-link is shown in dev / logged to the server instead of emailed.
+Password-reset emails are sent through **Supabase Auth** (no extra service
+needed). If Supabase's built-in mailer is unavailable or rate-limited (free
+tier), the app still returns a working recovery link on the forgot page. For
+reliable delivery to students, configure **custom SMTP** in Supabase Dashboard →
+Authentication → SMTP. `RESEND_API_KEY` / `EMAIL_FROM` are no longer used by the
+reset flow and can be removed.
 
 For **Vercel**, set the same variables in Project → Settings → Environment
 Variables (or use `vercel env add`).
@@ -287,9 +289,14 @@ are needed.
   a **🙈 Hide answer** button re-enables editing, and after showing the answer
   a **Next → / Finish →** button advances (no more getting stuck). A new audit
   check confirms every `practice-start` returns a different problem.
-- **Password reset email (Resend)**: `.env.local` now sets `RESEND_API_KEY`,
-  `EMAIL_FROM`, `APP_URL`; the same three must be added to Vercel → Project →
-  Settings → Environment Variables for the production reset emails.
+- **Password reset email (Supabase Auth)**: "Forgot password?" now sends the
+  reset email through **Supabase's own mailer** (`resetPasswordForEmail`). Each
+  account is auto-synced into Supabase Auth (with `account_id` recorded) so the
+  mailer can reach it; the recovery link lands back on the app
+  (`/?supabase_reset=1`), where the reset form verifies the token and updates
+  **both** the Supabase Auth password and the app's `accounts` table. If the
+  mailer is rate-limited/unreachable (free tier), the app shows a working
+  recovery link on the forgot page instead. Legacy `?reset=` links still work.
 - **Session persistence**: after login the session is stored in `sessionStorage`
   and silently restored on refresh — refreshing **no longer logs you out**
   (students keep their account, admins keep the portal). Refreshing mid-module
