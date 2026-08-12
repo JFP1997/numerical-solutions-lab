@@ -116,6 +116,9 @@ async function main() {
   ok(vres.data.isCorrect, 'jacobi step 1 validated correct');
   r = await call(modulesHandler, { action: 'giveup', id: SID, method: 'jacobi', answers: {}, tabSwitches: 5 });
   ok(r.data.success && r.data.score > 0 && r.data.score < 100, 'giveup records partial score ' + r.data.score, strip(r.data));
+  ok(r.data.status === 'forfeited' || r.data.status === 'finished', 'giveup closes the attempt (forfeited after migration 0006)', r.data.status);
+  const { data: jp } = await supabase.from('activity_progress').select('status').eq('student_id', SID).eq('activity', 'jacobi').maybeSingle();
+  ok(jp && (jp.status === 'Forfeited' || jp.status === 'Finished'), 'activity progress closed (Forfeited after migration 0006)', jp && jp.status);
 
   console.log('\n== 6. NO RESUME \u2014 leaving forfeits on next start ==');
   r = await call(modulesHandler, { action: 'start', id: SID, method: 'jacobi' });
@@ -158,6 +161,30 @@ async function main() {
   ok(r.data.success, 'admin archives activity');
   r = await call(adminHandler, { action: 'archiveactivity', ...ADMIN, slug: 'audit-quiz', archive: false });
   ok(r.data.success, 'admin restores activity');
+
+  // Flexible kind: a custom (non-linear, non-quiz) activity works end-to-end.
+  // (Gated on migration 0006 relaxing the activities_kind constraint.)
+  r = await call(adminHandler, {
+    action: 'addactivity', ...ADMIN, slug: 'audit-lecture', title: 'Audit Lecture', description: 'temporary',
+    icon: '?', color: '#000', kind: 'Lecture',
+    definition: { kind: 'Lecture', config: {}, steps: [
+      { key: 1, title: 'Read', prompt: 'Read the notes.', inputs: [] },
+      { key: 2, title: 'Check', prompt: 'What is 2 + 2?', inputs: [{ key: 'q1', label: 'Answer', type: 'number', expected: '4', tolerance: 0.05 }] },
+    ] },
+  });
+  if (r.data.success) {
+    ok(true, 'admin adds a custom-kind activity (Lecture)');
+    await call(adminHandler, { action: 'resetmodule', ...ADMIN, id: SID, method: 'audit-lecture' });
+    r = await call(modulesHandler, { action: 'start', id: SID, method: 'audit-lecture' });
+    ok(r.data.status === 'in-progress', 'custom-kind activity starts');
+    r = await call(modulesHandler, { action: 'validate', id: SID, method: 'audit-lecture', stepNum: 1, answers: {} });
+    ok(r.data.isCorrect, 'informational step is auto-correct', r.data);
+    r = await call(modulesHandler, { action: 'validate', id: SID, method: 'audit-lecture', stepNum: 2, answers: { 2: { q1: '4' } } });
+    ok(r.data.isCorrect, 'custom-kind question validates (quiz-style)', r.data);
+  } else {
+    // Migration 0006 not applied yet — custom kinds are gated on the schema.
+    ok(/constraint|kind/i.test(r.data.message || ''), 'custom kind gated on migration 0006 — apply supabase/migrations/0006_forfeited.sql', r.data.message);
+  }
 
   console.log('\n== 9. TAB-SWITCH COUNTER PERSISTED ==');
   const { data: scores } = await supabase.from('scores').select('tab_switches').eq('student_id', SID).order('id', { ascending: false }).limit(8);
@@ -272,6 +299,7 @@ async function main() {
   await supabase.from('accounts').delete().eq('id', SID);
   await supabase.from('accounts').delete().eq('id', 'AUDIT-ADMIN-1');
   await supabase.from('activities').delete().eq('slug', 'audit-quiz');
+  await supabase.from('activities').delete().eq('slug', 'audit-lecture');
   // Storage objects are not cascade-deleted — remove them explicitly (incl. avatar).
   const { data: objs } = await supabase.storage.from('lab-files').list(SID);
   for (const o of (objs || [])) await supabase.storage.from('lab-files').remove([SID + '/' + o.name]);

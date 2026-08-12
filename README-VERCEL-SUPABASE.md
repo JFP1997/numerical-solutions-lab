@@ -354,6 +354,50 @@ are needed.
   SMTP login). If Brevo isn't configured, the reset link is shown on the forgot
   page. Add the same vars to Vercel.
 
+## 11) Round-6 updates (2026-08-12)
+
+- **Flexible activity kinds**: the `kind` field is no longer limited to
+  `linear-system`/`quiz`. The builder uses a free-text Kind box with presets
+  (Linear System, Quiz, Lecture, Lab, Project, Exam, …). Backend accepts any
+  kind: `linear-system` keeps the solver math, everything else validates
+  quiz-style, and informational steps (a prompt with no inputs) are
+  auto-correct. The kind label is shown on cards/catalog/preview.
+- **Forfeited status**: leaving a module mid-attempt now marks the attempt
+  `forfeited` and the card shows **Forfeited · score%** with a **Review** button
+  (instead of Pending). Needs **migration 0006** (see below).
+- **Locked module review**: the result page now renders the **actual module** —
+  the system, matrices/equations and every step exactly as the student saw
+  them — with their submitted entries filled in and **locked**; wrong cells
+  show the correct value. No more flat key/value list.
+- **Brevo email via API**: reset emails now prefer the Brevo **REST API**
+  (`BREVO_API_KEY`, `xkeysib-…`) with SMTP (`BREVO_SMTP_USER` + `BREVO_SMTP_KEY`)
+  as fallback. NOTE: Brevo requires approving the sending IP (Settings → API
+  Keys → IP access control); for Vercel, add Vercel's egress IP ranges (or
+  create an SMTP key, which isn't IP-restricted).
+- **Drive via Apps Script** (`scripts/gas-uploader.gs`): because a Google Cloud
+  service account isn't possible, uploads can go through a **Google Apps Script
+  web app** that saves into the Drive folder as your own account. Deploy the
+  script as a web app (Execute as: Me, Access: Anyone) and set `GAS_WEBAPP_URL`.
+  Uploads use it when set, otherwise fall back to Supabase Storage.
+
+## 12) Migration 0006 (apply this)
+
+Two features need one SQL migration. Run it in the Supabase Dashboard → SQL
+Editor (or `supabase db push` with your DB password) — the file is at
+`supabase/migrations/0006_forfeited.sql`:
+
+```sql
+alter table public.attempts drop constraint if exists attempts_status_check;
+alter table public.attempts add constraint attempts_status_check check (status in ('in-progress', 'finished', 'forfeited'));
+alter table public.activity_progress drop constraint if exists activity_progress_status_check;
+alter table public.activity_progress add constraint activity_progress_status_check check (status in ('Pending', 'In Progress', 'Finished', 'Forfeited'));
+alter table public.activities drop constraint if exists activities_kind_check;
+alter table public.activities add constraint activities_kind_check check (kind is not null and length(kind) between 1 and 40);
+```
+
+Until it's applied, the app degrades gracefully (forfeits record as Finished,
+custom kinds are gated), so nothing breaks.
+
 ## 7) Audit run (2026-08-11) — all 5 modules + both portals verified
 
 An end-to-end audit harness (`scripts/e2e-audit.js`, run with

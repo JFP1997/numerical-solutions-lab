@@ -45,7 +45,13 @@ async function getOpenAttempt(id, method) {
 async function setProgress(id, slug, status, score) {
   const payload = { student_id: id, activity: slug, status, updated_at: new Date().toISOString() };
   if (score != null) payload.score = score;
-  await supabase.from('activity_progress').upsert(payload, { onConflict: 'student_id,activity' });
+  let { error } = await supabase.from('activity_progress').upsert(payload, { onConflict: 'student_id,activity' });
+  // Graceful fallback before migration 0006: 'Forfeited' -> 'Finished'.
+  if (error && status === 'Forfeited') {
+    payload.status = 'Finished';
+    error = (await supabase.from('activity_progress').upsert(payload, { onConflict: 'student_id,activity' })).error;
+  }
+  return error;
 }
 
 async function bumpAttemptCount(id, slug) {
@@ -67,11 +73,10 @@ async function forfeitOpenAttempt(open, acc, def) {
   const attempts = open.step_attempts || {};
   const breakdown = buildBreakdown(def, attempts);
   const score = computeScore(breakdown.map((b) => b.grade), (def.steps || []).length);
-  const { error } = await supabase.from('attempts').update({
-    status: 'finished',
-    finished_at: new Date().toISOString(),
-    score,
-  }).eq('id', open.id);
+  const patch = { finished_at: new Date().toISOString(), score };
+  let { error } = await supabase.from('attempts').update({ ...patch, status: 'forfeited' }).eq('id', open.id);
+  // Fallback before migration 0006 allows 'forfeited'.
+  if (error) error = (await supabase.from('attempts').update({ ...patch, status: 'finished' }).eq('id', open.id)).error;
   if (!error) {
     await supabase.from('scores').insert({
       student_id: id,
@@ -82,7 +87,7 @@ async function forfeitOpenAttempt(open, acc, def) {
       file_url: open.file_url || 'No File Uploaded',
       tab_switches: open.tab_switches || 0,
     });
-    await setProgress(id, slug, 'Finished', score);
+    await setProgress(id, slug, 'Forfeited', score);
   }
   return score;
 }
@@ -110,10 +115,11 @@ function stepState(map, key) {
 }
 
 function trueAnswers(kind, def, solver, prob, stepNum) {
-  if (kind === 'quiz') {
+  if (kind !== 'linear-system') {
     const step = (def.steps || []).find((x) => Number(x.key) === Number(stepNum));
     const out = {};
     ((step && step.inputs) || []).forEach((inp) => { out[inp.key] = String(inp.expected ?? ''); });
+    if (!Object.keys(out).length) out.__info = true; // informational step = trivially correct
     return out;
   }
   return getSteps(solver, prob)[stepNum] || {};
@@ -164,11 +170,12 @@ function buildReview(kind, def, solver, prob, answers, attempts) {
     const st = stepState(attempts, s);
     const stud = (answers && answers[s]) || {};
     const cells = {};
-    if (kind === 'quiz') {
+    if (kind !== 'linear-system') {
       for (const inp of (step.inputs || [])) {
         const sv = String(stud[inp.key] ?? '');
         cells[inp.key] = { student: sv, correct: String(inp.expected ?? ''), isCorrect: quizOk(inp, sv) };
       }
+      if (!Object.keys(cells).length) cells.__info = { student: '', correct: '', isCorrect: true };
     } else {
       const to = getSteps(solver, prob)[s] || {};
       for (const k in to) {
@@ -222,7 +229,7 @@ export default async function handler(req, res) {
     const probP = { matrixA: body.matrixA, vectorB: body.vectorB, targetN: body.targetN };
     const studentAns = (body.answers && body.answers[stepNum]) || {};
     let cells;
-    if (kind === 'quiz') cells = validateQuizStep(def, stepNum, studentAns);
+    if (kind !== 'linear-system') cells = validateQuizStep(def, stepNum, studentAns);
     else cells = compareStep(solver, stepNum, getSteps(solver, probP)[stepNum] || {}, studentAns);
     const vals = Object.values(cells);
     const isCorrect = vals.length > 0 && vals.every(Boolean);
@@ -233,7 +240,7 @@ export default async function handler(req, res) {
     const probP = { matrixA: body.matrixA, vectorB: body.vectorB, targetN: body.targetN };
     const total = (def.steps || []).length;
     let score = 0;
-    if (kind === 'quiz') score = validateQuizSteps(def, answers).score;
+    if (kind !== 'linear-system') score = validateQuizSteps(def, answers).score;
     else score = validateAllSteps(solver, probP, answers).score;
     const { error } = await supabase.from('practice_attempts').insert({
       student_id: id, activity: slug, matrix_a: probP.matrixA, vector_b: probP.vectorB, target_n: probP.targetN, score, answers,
@@ -257,7 +264,7 @@ export default async function handler(req, res) {
     }
 
     const finished = await getLatestAttempt(id, slug);
-    if (finished && finished.status === 'finished') {
+    if (finished && (finished.status === 'finished' || finished.status === 'forfeited')) {
       return json(res, 200, { success: true, status: 'finished', score: finished.score });
     }
 
@@ -293,10 +300,10 @@ export default async function handler(req, res) {
     });
   }
 
-  // RESULT — full review of a finished attempt.
+  // RESULT — full review of a finished/forfeited attempt.
   if (action === 'result') {
     const finished = await getLatestAttempt(id, slug);
-    if (!finished || finished.status !== 'finished') {
+    if (!finished || (finished.status !== 'finished' && finished.status !== 'forfeited')) {
       return json(res, 200, { success: false, message: 'No finished result for this activity.' });
     }
     const prob = { matrixA: finished.matrix_a, vectorB: finished.vector_b, targetN: finished.target_n };
@@ -305,12 +312,15 @@ export default async function handler(req, res) {
     const breakdown = buildBreakdown(def, attempts);
     const review = buildReview(kind, def, solver, prob, answers, attempts);
     return json(res, 200, {
-      success: true, status: 'finished',
+      success: true, status: finished.status,
       score: finished.score,
       correctCount: breakdown.filter((b) => b.isCorrect).length,
       total: (def.steps || []).length,
       breakdown,
       review,
+      kind,
+      definition: def,
+      matrixA: prob.matrixA, vectorB: prob.vectorB, targetN: prob.targetN,
       fileUrl: finished.file_url,
       tabSwitches: finished.tab_switches || 0,
     });
@@ -335,7 +345,7 @@ export default async function handler(req, res) {
         return { isCorrect: st.status === 'correct', cells: {}, attemptsUsed: st.attempts, attemptLimit: cfg.limit, grade: st.grade, status: st.status, revealed: st.status === 'revealed' };
       }
       let cells;
-      if (kind === 'quiz') cells = validateQuizStep(def, stepNum, studentAns);
+      if (kind !== 'linear-system') cells = validateQuizStep(def, stepNum, studentAns);
       else cells = compareStep(solver, stepNum, getSteps(solver, prob)[stepNum] || {}, studentAns);
       const vals = Object.values(cells);
       const allCorrect = vals.length > 0 && vals.every(Boolean);
@@ -433,32 +443,42 @@ export default async function handler(req, res) {
       } catch (e) { fileUrl = 'Upload Failed'; }
     }
 
-    const { error } = await supabase.from('attempts').update({
-      status: 'finished',
+    const isGiveup = action === 'giveup';
+    const finalStatus = isGiveup ? 'forfeited' : 'finished';
+    const finalProgStatus = isGiveup ? 'Forfeited' : 'Finished';
+    const patch = {
       finished_at: new Date().toISOString(),
       score,
       file_url: fileUrl,
       step_attempts: attempts,
       submitted_answers: answers,
       tab_switches: tabSwitches,
-    }).eq('id', open.id);
+    };
+    let { error } = await supabase.from('attempts').update({ ...patch, status: finalStatus }).eq('id', open.id);
+    // Fallback before migration 0006 allows 'forfeited'.
+    if (error && finalStatus === 'forfeited') {
+      error = (await supabase.from('attempts').update({ ...patch, status: 'finished' }).eq('id', open.id)).error;
+    }
 
     if (!error) {
       await supabase.from('scores').insert({
         student_id: id, last_name: acc.last_name, first_name: acc.first_name,
         method: slug.toUpperCase(), score, file_url: fileUrl, tab_switches: tabSwitches,
       });
-      await setProgress(id, slug, 'Finished', score);
+      await setProgress(id, slug, finalProgStatus, score);
     }
 
     return json(res, 200, {
       success: !error,
-      status: 'finished',
+      status: finalStatus,
       score,
       correctCount,
       total: (def.steps || []).length,
       breakdown,
       review,
+      kind,
+      definition: def,
+      matrixA: prob.matrixA, vectorB: prob.vectorB, targetN: prob.targetN,
       fileUrl,
       tabSwitches,
       expired,
@@ -491,10 +511,11 @@ function practiceProblem(kind, solver) {
 }
 
 function practiceCorrectValues(kind, def, solver, stepNum, prob) {
-  if (kind === 'quiz') {
+  if (kind !== 'linear-system') {
     const step = (def.steps || []).find((x) => Number(x.key) === Number(stepNum));
     const o = {};
     ((step && step.inputs) || []).forEach((inp) => { o[inp.key] = String(inp.expected ?? ''); });
+    if (!Object.keys(o).length) o.__info = true;
     return o;
   }
   return getSteps(solver, prob)[stepNum] || {};

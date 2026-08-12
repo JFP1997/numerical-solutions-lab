@@ -166,7 +166,11 @@ export default async function handler(req, res) {
     if (!slug || !title) return json(res, 400, { success: false, message: 'A slug and title are required.' });
 
     const def = body.definition;
-    const kind = body.kind === 'quiz' ? 'quiz' : 'linear-system';
+    // The kind is flexible (Linear System, Quiz, Lecture, Lab, Project, …).
+    // Normalise the two built-in kinds; keep any custom kind (preserving case for display).
+    const rawKind = String(body.kind || 'linear-system').trim();
+    const lower = rawKind.toLowerCase();
+    const kind = lower === 'linear-system' ? 'linear-system' : (lower === 'quiz' ? 'quiz' : rawKind);
     const validation = validateDefinition(kind, def);
     if (!validation.ok) return json(res, 400, { success: false, message: validation.error });
 
@@ -230,13 +234,15 @@ function validateDefinition(kind, def) {
     if (!step || typeof step !== 'object') return { ok: false, error: 'Each step must be an object.' };
     if (step.key == null) return { ok: false, error: 'Each step needs a numeric "key".' };
     if (!step.title) return { ok: false, error: `Step ${step.key} needs a "title".` };
-    if (!step.matrix && !step.setup && !Array.isArray(step.inputs)) {
+    // Linear-system steps must be solvable (matrix/setup/inputs). Other kinds
+    // may include informational steps (a prompt with no inputs).
+    if (kind === 'linear-system' && !step.matrix && !step.setup && !Array.isArray(step.inputs)) {
       return { ok: false, error: `Step ${step.key} needs "inputs", "matrix": true, or "setup": true.` };
     }
-    if (kind === 'quiz' && Array.isArray(step.inputs)) {
+    if (Array.isArray(step.inputs)) {
       for (const inp of step.inputs) {
-        if (!inp || !inp.key || !inp.label) return { ok: false, error: `Quiz step ${step.key} inputs need "key" and "label".` };
-        if (inp.expected === undefined || inp.expected === '') return { ok: false, error: `Quiz step ${step.key} input "${inp.key}" needs an "expected" answer.` };
+        if (!inp || !inp.key || !inp.label) return { ok: false, error: `Step ${step.key} inputs need "key" and "label".` };
+        if (inp.expected === undefined || inp.expected === '') return { ok: false, error: `Step ${step.key} input "${inp.key}" needs an "expected" answer.` };
       }
     }
   }

@@ -15,7 +15,7 @@ import { driveConfigured, uploadToDrive } from '../lib/drive.js';
 const DELETE_AFTER = process.argv.includes('--delete');
 
 if (!driveConfigured()) {
-  console.error('✗ Google Drive is not configured. Set GOOGLE_SERVICE_ACCOUNT_JSON (and optionally GOOGLE_DRIVE_FOLDER_ID) in .env.local');
+  console.error('✗ Google Drive is not configured. Set GAS_WEBAPP_URL (Apps Script uploader, recommended — see scripts/gas-uploader.gs) or GOOGLE_SERVICE_ACCOUNT_JSON in .env.local');
   process.exit(1);
 }
 

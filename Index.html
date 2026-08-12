@@ -492,6 +492,14 @@
       clearTimeout(t._timer);
       t._timer = setTimeout(() => t.classList.remove('show'), 3400);
     }
+    // Human-friendly activity kind label (any custom kind is allowed).
+    function kindLabel(kind) {
+      const k = String(kind || '').trim().toLowerCase();
+      if (k === 'linear-system') return 'Linear System';
+      if (k === 'quiz') return 'Quiz';
+      if (!k) return 'Activity';
+      return kind.replace(/\b\w/g, (c) => c.toUpperCase());
+    }
     function typeset() {
       if (window.MathJax && MathJax.typesetPromise) {
         try { MathJax.typesetPromise(); } catch (e) {}
@@ -897,14 +905,16 @@
     // ---------- Home ----------
     function actCard(a, prog) {
       const isInProgress = prog.status === 'In Progress';
-      const isDone = prog.status === 'Finished';
+      const isForfeited = prog.status === 'Forfeited';
+      const isDone = prog.status === 'Finished' || isForfeited;
       const score = prog.score;
       const nSteps = a.stepCount || 0;
       const mins = a.timeLimitMinutes || 20;
       let pill, btn, btnCls, sub;
       if (isInProgress) { pill = '<span class="pill warn">In Progress</span>'; btn = 'Start'; btnCls = 'primary'; sub = 'A previous attempt was left unfinished — starting will forfeit it and record your score'; }
+      else if (isForfeited) { pill = '<span class="pill warn">Forfeited · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Review'; btnCls = 'ghost'; sub = a.description || 'This attempt was left unfinished — review your result below'; }
       else if (isDone) { pill = '<span class="pill ok">Finished · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Review'; btnCls = 'ghost'; sub = a.description || 'Completed — review your answers'; }
-      else { pill = '<span class="pill ' + (a.kind === 'quiz' ? 'qz' : 'muted') + '">' + (a.kind === 'quiz' ? 'Quiz' : 'Pending') + '</span>'; btn = 'Start'; btnCls = 'primary'; sub = a.description || 'Not started'; }
+      else { const kl = kindLabel(a.kind); const isQz = a.kind === 'quiz'; pill = '<span class="pill ' + (isQz ? 'qz' : 'muted') + '">' + (isQz ? 'Quiz' : (a.kind === 'linear-system' ? 'Pending' : esc(kl))) + '</span>'; btn = 'Start'; btnCls = 'primary'; sub = a.description || 'Not started'; }
       return `
         <div class="module-card" style="--mc:${actColor(a)}">
           <div class="mc-top">
@@ -927,7 +937,7 @@
       if (!st) return setView('login');
       const activities = st.activities || [];
       const progress = st.progress || {};
-      const completed = activities.filter(a => (progress[a.slug] || {}).status === 'Finished');
+      const completed = activities.filter(a => { const s = (progress[a.slug] || {}).status; return s === 'Finished' || s === 'Forfeited'; });
       const pct = activities.length ? Math.round(completed.length / activities.length * 100) : 0;
       const byTopic = {};
       activities.forEach(a => { const t = (a.topic || 'Activities').trim() || 'Activities'; (byTopic[t] = byTopic[t] || []).push(a); });
@@ -1486,6 +1496,11 @@
               total: res.total,
               breakdown: res.breakdown || [],
               review: res.review || [],
+              kind: res.kind || 'linear-system',
+              definition: res.definition || null,
+              matrixA: res.matrixA || null,
+              vectorB: res.vectorB || null,
+              targetN: res.targetN || null,
               fileUrl: res.fileUrl || '',
               tabSwitches: res.tabSwitches || 0,
               alreadyDone: true,
@@ -1511,9 +1526,11 @@
     // ---------- Activity workspace ----------
     function systemLatex() {
       const p = currentProblem();
-      if (!p || !p.matrixA) return '';
-      const A = p.matrixA, B = p.vectorB;
-      const rows = A.map((row, i) => row.map(fmt).join(' & ') + ' & ' + fmt(B[i])).join(' \\\\ ');
+      return systemLatexFrom(p ? p.matrixA : null, p ? p.vectorB : null);
+    }
+    function systemLatexFrom(A, B) {
+      if (!A) return '';
+      const rows = A.map((row, i) => row.map(fmt).join(' & ') + ' & ' + fmt(B ? B[i] : 0)).join(' \\\\ ');
       return `\\[\\left(\\begin{array}{cccc|c}${rows}\\end{array}\\right)\\]`;
     }
     function matrixDisplay(A, B) {
@@ -2031,10 +2048,10 @@
       }
     });
 
-    function markFinishedLocally(m, score) {
+    function markFinishedLocally(m, score, status) {
       if (S.student) {
         S.student.progress = S.student.progress || {};
-        S.student.progress[m] = { status: 'Finished', score: score };
+        S.student.progress[m] = { status: status || 'Finished', score: score };
         S.student.completedDbModules = S.student.completedDbModules || [];
         if (!S.student.completedDbModules.includes(m)) S.student.completedDbModules.push(m);
         S.student.latestScores = S.student.latestScores || {};
@@ -2055,7 +2072,7 @@
       google.script.run
         .withSuccessHandler(res => {
           if (res && res.success) {
-            markFinishedLocally(slug, res.score);
+            markFinishedLocally(slug, res.score, 'Forfeited');
             if (S.view === 'home') renderHome();
             toast('Attempt forfeited — score ' + res.score + '% recorded.');
           }
@@ -2071,6 +2088,44 @@
     }
 
     // ---------- Results + review ----------
+    // Renders one step in the locked result review — the module exactly as the
+    // student saw it, but every cell shows their submitted value (read-only) and
+    // the correct value appears where they were wrong.
+    function reviewStepBody(step, cells) {
+      const cc = (k) => cells[k] || { student: '', correct: '', isCorrect: false };
+      const box = (k, extraCls) => {
+        const c = cc(k);
+        const hint = c.isCorrect ? '' : '<span class="r-correct" style="font-size:10px;font-weight:700">correct: ' + esc(fmtA(c.correct)) + '</span>';
+        return '<input class="cell ' + (extraCls || '') + ' ' + (c.isCorrect ? '' : 'bad') + '" value="' + esc(c.student || '') + '" readonly>' + hint;
+      };
+      if (step.matrix) {
+        let h = '<table class="matgrid"><tbody>';
+        for (let r = 0; r < 4; r++) {
+          h += '<tr>';
+          for (let c = 0; c < 4; c++) h += '<td>' + box('r' + r + 'c' + c) + '</td>';
+          h += '<td class="sep">' + box('r' + r + 'B') + '</td></tr>';
+        }
+        return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + h + '</tbody></table>';
+      }
+      if (step.setup) {
+        let h = '<div class="eqset">';
+        for (let r = 0; r < 4; r++) {
+          const terms = [];
+          for (let j = 0; j < 4; j++) if (j !== r) terms.push('(' + box('eq_r' + r + '_x' + j, 'sm') + ')·x<sub>' + (j + 1) + '</sub>');
+          h += '<div class="eq-setup"><span class="eq-lhs">x<sub>' + (r + 1) + '</sub></span><span class="eq-eq">=</span>' +
+            '<span class="eq-frac"><span class="eq-fnum">' + box('eq_r' + r + '_C', 'sm') + (terms.length ? ' − ' + terms.join(' − ') : '') + '</span>' +
+            '<span class="eq-fbar"></span><span class="eq-fden">' + box('eq_r' + r + '_div', 'sm') + '</span></span></div>';
+        }
+        return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + h + '</div>';
+      }
+      const fields = (step.inputs || []).map(inp => {
+        const c = cc(inp.key);
+        const hint = c.isCorrect ? '' : '<span class="r-correct" style="font-size:11px;font-weight:700">correct: ' + esc(fmtA(c.correct)) + '</span>';
+        return `<label class="field"><span>${inp.label || inp.key}</span><input value="${esc(c.student || '')}" readonly class="${c.isCorrect ? '' : 'bad'}">${hint}</label>`;
+      }).join('');
+      return '<div class="vstep-prompt">' + (step.prompt || '') + '</div><div class="fieldgrid">' + fields + '</div>';
+    }
+
     function renderResults() {
       const r = S.lastResult;
       if (!r) return go('home');
@@ -2079,37 +2134,56 @@
       let correct = r.correctCount || 0;
       if (!correct && r.breakdown && r.breakdown.length) correct = r.breakdown.filter(b => b.isCorrect).length;
       let msg;
-      if (r.alreadyDone) msg = 'This activity has been submitted. Review your answers below.';
+      if (r.alreadyDone) msg = 'This activity has been submitted. Review your answers below (entries are locked).';
       else if (r.expired) msg = 'Time ran out — uncompleted steps were scored 0.';
       else msg = pct === 100 ? 'Perfect score — excellent work!'
         : pct >= 75 ? 'Great job — almost there.'
         : pct >= 50 ? 'Good effort — review the feedback on each step.'
         : 'Keep practicing — review where you went wrong below.';
 
-      let reviewHTML = '';
-      if (r.review && r.review.length) {
-        reviewHTML = '<div class="review-section"><h3>Review your answers</h3>';
+      // Render the actual module in locked review mode (the problem, matrices,
+      // equations, and steps exactly as the student saw them).
+      const def = r.definition;
+      const reviewMap = {};
+      (r.review || []).forEach(st => { reviewMap[st.key] = st; });
+      let moduleHTML = '';
+      if (def && Array.isArray(def.steps) && def.steps.length) {
+        const steps = def.steps.slice().sort((a, b) => Number(a.key) - Number(b.key));
+        let sys = '';
+        if (r.kind === 'linear-system' && r.matrixA) {
+          sys = '<section class="system-panel"><div class="sp-kicker">System solved — locked review</div><div class="eq">' + systemLatexFrom(r.matrixA, r.vectorB) + '</div></section>';
+        }
+        let cards = '';
+        steps.forEach(s => {
+          const st = reviewMap[s.key] || { status: 'not-attempted', grade: 0, cells: {} };
+          let tag = '';
+          if (st.status === 'correct') tag = '<span class="vstep-status ok">✓ ' + (st.grade || 0) + '%</span>';
+          else if (st.status === 'revealed') tag = '<span class="vstep-status rev">0% · revealed</span>';
+          else if (st.status === 'wrong') tag = '<span class="vstep-status wrong">✗</span>';
+          else tag = '<span class="vstep-status">not attempted</span>';
+          cards += `<div class="vstep ${st.status === 'correct' ? 'done' : ''} ${st.status === 'revealed' ? 'revealed' : ''}">
+            <div class="vstep-head"><span class="vstep-badge">${st.status === 'correct' ? '✓' : s.key}</span>
+            <span class="vstep-title">Step ${s.key} — ${esc(s.title || '')}</span>${tag}</div>
+            <div class="vstep-body">${reviewStepBody(s, st.cells || {})}</div></div>`;
+        });
+        moduleHTML = sys + '<div class="vsteps">' + cards + '</div>';
+      } else if (r.review && r.review.length) {
+        // Fallback: plain key/value list if no definition is available.
+        moduleHTML = '<div class="review-section"><h3>Review your answers</h3>';
         r.review.forEach(st => {
-          const tag = st.status === 'correct' ? '<span class="r-correct">✓ correct (' + st.grade + '%)</span>'
-            : st.status === 'revealed' ? '<span class="r-wrong">✗ revealed (0%)</span>'
-            : '<span class="r-neutral">not attempted</span>';
           let rows = '';
           Object.keys(st.cells).forEach(k => {
             const c = st.cells[k];
-            const mark = c.isCorrect ? '<span class="r-correct">✓</span>' : '<span class="r-wrong">✗</span>';
             rows += `<div class="review-grid">
               <span class="h">${esc(k)}</span>
               <span>Your answer: <b class="${c.isCorrect ? 'r-correct' : 'r-wrong'}">${esc(c.student) || '—'}</b></span>
               <span>Correct: <b class="r-correct">${esc(fmtA(c.correct))}</b></span>
-              <span>${mark}</span>
+              <span>${c.isCorrect ? '<span class="r-correct">✓</span>' : '<span class="r-wrong">✗</span>'}</span>
             </div>`;
           });
-          reviewHTML += `<div class="review-step">
-            <div class="review-step-head"><span>Step ${st.key} — ${esc(st.title)}</span><span class="r-tag">${tag}</span></div>
-            ${rows || '<div class="review-grid"><span class="r-neutral">No inputs for this step.</span></div>'}
-          </div>`;
+          moduleHTML += `<div class="review-step"><div class="review-step-head"><span>Step ${st.key} — ${esc(st.title)}</span></div>${rows}</div>`;
         });
-        reviewHTML += '</div>';
+        moduleHTML += '</div>';
       }
 
       let breakdownHTML = '';
@@ -2130,8 +2204,8 @@
             <h1>${esc(actTitle(r.method))}</h1>
             <p class="muted">${total ? correct + ' of ' + total + ' steps fully correct' : 'Final score'}</p>
             <p class="msg">${msg}</p>
+            ${moduleHTML}
             ${breakdownHTML}
-            ${reviewHTML}
             <div class="result-actions">
               <button class="btn primary" onclick="go('home')">Back to Home</button>
               <button class="btn ghost" onclick="window.print()">Print</button>
@@ -2418,7 +2492,7 @@
           const nSteps = (a.definition && a.definition.steps) ? a.definition.steps.length : 0;
           listHTML += '<tr><td>' + a.sort_order + '</td><td><b>' + esc(a.icon) + ' ' + esc(a.title) + '</b><br><span class="muted" style="font-size:12px">' + esc(a.slug) + '</span></td>' +
             '<td>' + esc(a.topic || '—') + '</td>' +
-            '<td>' + (a.kind === 'quiz' ? 'Quiz' : 'Linear System') + '</td><td>' + nSteps + '</td>' +
+            '<td>' + esc(kindLabel(a.kind)) + '</td><td>' + nSteps + '</td>' +
             '<td>' + (a.status === 'active' ? '✅ active' : '⛔ archived') + '</td>' +
             '<td><button class="btn ghost sm" onclick="adminPreviewActivity(\'' + a.slug + '\')">👁 Preview</button> ' +
             '<button class="btn primary sm" onclick="adminEditActivity(\'' + a.slug + '\')">✏️ Edit</button> ' +
@@ -2479,7 +2553,7 @@ Return the JSON now.`;
             <div class="b-row">
               <div class="b-field"><span>Icon</span><input id="actIcon" placeholder="▸" value="▸" style="width:70px"></div>
               <div class="b-field"><span>Color</span><input id="actColor" type="color" value="#4f46e5" style="width:70px;padding:2px"></div>
-              <div class="b-field"><span>Kind</span><select id="actKind"><option value="linear-system">Linear System</option><option value="quiz">Quiz</option></select></div>
+              <div class="b-field"><span>Kind</span><input id="actKind" value="quiz" list="kindPresets" placeholder="e.g. Linear System, Quiz, Lecture, Lab…"><datalist id="kindPresets"><option value="linear-system">Linear System</option><option value="quiz">Quiz</option><option value="Lecture">Lecture / Notes</option><option value="Lab Exercise">Lab Exercise</option><option value="Project">Project</option><option value="Exam">Exam</option><option value="Reading">Reading</option><option value="Discussion">Discussion</option><option value="Video">Video</option></datalist></div>
               <div class="b-field"><span>Time (min)</span><input id="qkTime" type="number" value="20" min="1" style="width:80px"></div>
               <div class="b-field"><span>Attempts</span><input id="qkLimit" type="number" value="3" min="1" style="width:80px"></div>
               <div class="b-field"><span>Grades</span><input id="actGrades" value="100, 75, 60" placeholder="100, 75, 60" style="width:110px"></div>
@@ -2510,12 +2584,11 @@ Return the JSON now.`;
             <div id="actPreview"></div>
             <hr style="border:none;border-top:1px dashed var(--border);margin:16px 0">
             <h4>How it works</h4>
-            <p class="muted" style="font-size:13px;line-height:1.6">Each activity is a JSON definition. Two kinds:
-              <ul style="font-size:13px;padding-left:18px;margin:8px 0;line-height:1.7">
-                <li><b>Linear System</b> — a random 4×4 system (the same matrix is shared by Cramer's / Gaussian / Gauss-Jordan; Jacobi / Gauss-Seidel get their own strictly diagonally-dominant matrix). 3 attempts per step (100 / 75 / 60 %, 0 on 3rd fail).</li>
-                <li><b>Quiz</b> — static step-by-step questions with numbers, text, or multiple choice.</li>
-              </ul>
-            </p>
+            <p class="muted" style="font-size:13px;line-height:1.6">Each activity is a JSON definition. The <b>kind</b> is flexible (Linear System, Quiz, Lecture, Lab, Project, Exam, …).</p>
+            <ul style="font-size:13px;padding-left:18px;margin:8px 0;line-height:1.7">
+              <li><b>Linear System</b> — a random 4×4 system (the same matrix is shared by Cramer's / Gaussian / Gauss-Jordan; Jacobi / Gauss-Seidel get their own strictly diagonally-dominant matrix). 3 attempts per step (100 / 75 / 60 %, 0 on 3rd fail).</li>
+              <li><b>Quiz / other kinds</b> — static step-by-step questions with numbers, text, or multiple choice; steps can also be informational (no answer needed).</li>
+            </ul>
             <p class="muted" style="font-size:13px;line-height:1.6">Every module has a <b>20-minute countdown</b> (configurable). Leaving, refreshing, or logging out mid-module <b>forfeits the attempt</b> — the accumulated score is recorded and there is no resume. A solution file (PDF / image) is <b>required</b> before submitting.</p>
           </div>
         </div>`;
@@ -2628,8 +2701,7 @@ Return the JSON now.`;
       const steps = def.steps.slice().sort((a, b) => Number(a.key) - Number(b.key));
       const cfg = def.config || {};
       let h = '<div class="preview-activity">';
-      h += '<div class="preview-kicker">' + (def.kind === 'quiz' ? 'Quiz' : 'Linear System · ' + (def.solver || '?')) +
-        ' · ' + steps.length + ' steps · ' + (cfg.attemptLimit || 3) + ' attempts/step · ' + (cfg.timeLimitMinutes || 20) + ' min</div>';
+      h += '<div class="preview-kicker">' + esc(kindLabel(def.kind || 'linear-system')) + ' · ' + steps.length + ' steps · ' + (cfg.attemptLimit || 3) + ' attempts/step · ' + (cfg.timeLimitMinutes || 20) + ' min</div>';
       if (def.instructions) h += '<div class="instructions">' + def.instructions + '</div>';
       h += '<div class="vsteps">';
       steps.forEach(s => {
