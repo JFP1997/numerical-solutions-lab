@@ -25,16 +25,19 @@ async function buildAdminPayload() {
   const { data: attempts } = await supabase.from('attempts').select('*').order('id', { ascending: false });
   const { data: activities } = await supabase.from('activities').select('*').order('sort_order');
   const { data: progress } = await supabase.from('activity_progress').select('*').order('student_id');
+  const { data: reviews } = await supabase.from('reviews').select('*').order('id', { ascending: false });
   const list = accounts || [];
   return {
     // 11th field (index 10) = password_plain — the RAW staff/admin password.
-    accounts: list.map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash, a.password_plain]),
-    pending: list.filter((a) => a.status === 'pending').map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash, a.password_plain]),
+    // 12th field (index 11) = avatar_url.
+    accounts: list.map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash, a.password_plain, a.avatar_url]),
+    pending: list.filter((a) => a.status === 'pending').map((a) => [a.id, a.first_name, a.last_name, a.email, a.role, a.status, a.created_at, a.approved_at, a.password_salt, a.password_hash, a.password_plain, a.avatar_url]),
     scores: (scores || []).map((s) => [s.created_at, s.student_id, s.last_name, s.first_name, s.method, s.score, s.file_url, s.tab_switches]),
     status: (status || []).map((s) => [s.student_id, s.name, s.cramers, s.gaussian, s.gaussjordan, s.jacobi, s.seidel]),
     attempts: (attempts || []).map((a) => [a.student_id, a.method, a.matrix_a, a.vector_b, a.target_n, a.status, a.started_at, a.finished_at, a.score, a.file_url, a.step_attempts, a.submitted_answers, a.tab_switches]),
-    activities: (activities || []).map((a) => ({ slug: a.slug, title: a.title, description: a.description, icon: a.icon, color: a.color, kind: a.kind, status: a.status, sort_order: a.sort_order, definition: a.definition, created_at: a.created_at })),
+    activities: (activities || []).map((a) => ({ slug: a.slug, title: a.title, description: a.description, icon: a.icon, color: a.color, kind: a.kind, status: a.status, sort_order: a.sort_order, definition: a.definition, topic: a.topic, usage_instructions: a.usage_instructions, created_at: a.created_at })),
     progress: (progress || []).map((p) => [p.student_id, p.activity, p.status, p.score, p.updated_at, p.attempt_count]),
+    reviews: (reviews || []).map((r) => [r.id, r.student_id, r.name, r.rating, r.comment, r.created_at]),
   };
 }
 
@@ -140,10 +143,16 @@ export default async function handler(req, res) {
       activities: (data || []).map((a) => ({
         slug: a.slug, title: a.title, description: a.description, icon: a.icon,
         color: a.color, kind: a.kind, status: a.status, sort_order: a.sort_order,
-        definition: a.definition, created_at: a.created_at,
+        definition: a.definition, topic: a.topic, usage_instructions: a.usage_instructions, created_at: a.created_at,
       })),
       message: error ? error.message : undefined,
     });
+  }
+
+  // DELETE A STUDENT REVIEW (moderation).
+  if (action === 'deletereview') {
+    const { error } = await supabase.from('reviews').delete().eq('id', Number(body.id));
+    return json(res, error ? 500 : 200, { success: !error, message: error ? error.message : undefined });
   }
 
   // ADD / UPDATE ACTIVITY — validates an AI-authorable definition (ACTIVITY-SCHEMA.md).
@@ -168,6 +177,8 @@ export default async function handler(req, res) {
       color: String(body.color || '#4f46e5'),
       kind,
       definition: def,
+      topic: String(body.topic || 'System of Linear Equations').trim(),
+      usage_instructions: String(body.usageInstructions || ''),
       status: body.status === 'archived' ? 'archived' : 'active',
       sort_order: sortOrder,
     }, { onConflict: 'slug' });

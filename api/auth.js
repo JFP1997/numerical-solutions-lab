@@ -1,5 +1,7 @@
-// /api/auth — session, register, login
+// /api/auth — session, register, login, forgot/reset password, profile
+import crypto from 'node:crypto';
 import { supabase, json, envReady, makeSalt, hashPassword, verifyPassword, REQUIRE_APPROVAL, MIN_PASSWORD_LEN } from '../lib/db.js';
+import { appBaseUrl, sendEmail, resetEmailHtml } from '../lib/email.js';
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -14,6 +16,108 @@ export default async function handler(req, res) {
   if (action === 'session') {
     const email = body.email || '';
     return json(res, 200, { email });
+  }
+
+  // FORGOT PASSWORD — issue a reset token and email a custom reset link.
+  if (action === 'forgot') {
+    const q = String(body.q || '').trim();
+    if (!q) return json(res, 200, { success: false, message: 'Enter your student ID or email.' });
+    let { data: acc } = await supabase.from('accounts').select('*').eq('id', q).maybeSingle();
+    if (!acc) acc = (await supabase.from('accounts').select('*').ilike('email', q).maybeSingle()).data;
+    // Always respond the same way (don't leak which IDs exist).
+    if (!acc || !acc.email) {
+      return json(res, 200, { success: false, message: 'If that account exists and has an email on file, a reset link has been sent.' });
+    }
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await supabase.from('password_resets').insert({ account_id: acc.id, token, expires_at: expiresAt });
+    const resetUrl = appBaseUrl() + '/?reset=' + token + '&id=' + encodeURIComponent(acc.id);
+    const emailRes = await sendEmail(acc.email, 'Reset your password — Numerical Solutions Lab', resetEmailHtml(`${acc.first_name} ${acc.last_name}`.trim() || acc.id, resetUrl));
+    console.log('[auth] forgot-password for ' + acc.id + (emailRes.ok ? ' (email sent)' : ' (' + emailRes.reason + ')'));
+    return json(res, 200, {
+      success: true,
+      devLink: emailRes.ok ? undefined : resetUrl, // shown only when no email provider is configured
+      message: emailRes.ok
+        ? 'A password-reset link has been emailed to your account.'
+        : 'Reset link generated, but no email provider is configured. The link is shown below for this deployment (dev).',
+    });
+  }
+
+  // RESET PASSWORD (from the emailed token).
+  if (action === 'resetpassword') {
+    const token = String(body.token || '').trim();
+    const id = String(body.id || '').trim();
+    const pwd = String(body.password || '');
+    if (!token || !id || pwd.length < MIN_PASSWORD_LEN) {
+      return json(res, 200, { success: false, message: 'Invalid reset link or password too short (min ' + MIN_PASSWORD_LEN + ').' });
+    }
+    const { data: rec } = await supabase.from('password_resets').select('*').eq('token', token).eq('account_id', id).maybeSingle();
+    if (!rec || rec.used || new Date(rec.expires_at).getTime() < Date.now()) {
+      return json(res, 200, { success: false, message: 'This reset link is invalid or has expired.' });
+    }
+    const salt = makeSalt();
+    const hash = hashPassword(pwd, salt);
+    const { error } = await supabase.from('accounts').update({ password_salt: salt, password_hash: hash, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) return json(res, 500, { success: false, message: 'Could not update the password.' });
+    await supabase.from('password_resets').update({ used: true }).eq('id', rec.id);
+    return json(res, 200, { success: true, message: 'Password updated — you can now log in.' });
+  }
+
+  // CHANGE PASSWORD (from the profile, requires the current password).
+  if (action === 'changepassword') {
+    const id = String(body.id || '').trim();
+    const cur = String(body.currentPassword || '');
+    const pwd = String(body.newPassword || '');
+    if (pwd.length < MIN_PASSWORD_LEN) return json(res, 200, { success: false, message: 'New password must be at least ' + MIN_PASSWORD_LEN + ' characters.' });
+    const { data: acc } = await supabase.from('accounts').select('*').eq('id', id).maybeSingle();
+    if (!acc || !verifyPassword(cur, acc.password_salt, acc.password_hash)) {
+      return json(res, 200, { success: false, message: 'Current password is incorrect.' });
+    }
+    const salt = makeSalt();
+    const hash = hashPassword(pwd, salt);
+    await supabase.from('accounts').update({ password_salt: salt, password_hash: hash, updated_at: new Date().toISOString() }).eq('id', id);
+    return json(res, 200, { success: true, message: 'Password updated.' });
+  }
+
+  // UPDATE PROFILE (name + email; requires the current password).
+  if (action === 'updateprofile') {
+    const id = String(body.id || '').trim();
+    const pwd = String(body.password || '');
+    const { data: acc } = await supabase.from('accounts').select('*').eq('id', id).maybeSingle();
+    if (!acc || !verifyPassword(pwd, acc.password_salt, acc.password_hash)) {
+      return json(res, 200, { success: false, message: 'Incorrect password.' });
+    }
+    const f = String(body.firstName || acc.first_name).trim();
+    const l = String(body.lastName || acc.last_name).trim();
+    const email = String(body.email || '').trim();
+    const { error } = await supabase.from('accounts')
+      .update({ first_name: f, last_name: l, email, updated_at: new Date().toISOString() }).eq('id', id);
+    if (error) return json(res, 500, { success: false, message: 'Could not update the profile.' });
+    await supabase.from('module_status').upsert({ student_id: id, name: `${l}, ${f}` }, { onConflict: 'student_id' });
+    return json(res, 200, { success: true, message: 'Profile updated.', firstName: f, lastName: l, email });
+  }
+
+  // UPLOAD PROFILE PICTURE (requires the current password; stored in lab-files).
+  if (action === 'uploadavatar') {
+    const id = String(body.id || '').trim();
+    const pwd = String(body.password || '');
+    const { data: acc } = await supabase.from('accounts').select('*').eq('id', id).maybeSingle();
+    if (!acc || !verifyPassword(pwd, acc.password_salt, acc.password_hash)) {
+      return json(res, 200, { success: false, message: 'Incorrect password.' });
+    }
+    if (!body.fileData) return json(res, 200, { success: false, message: 'No image provided.' });
+    const ext = String(body.oldName || 'png').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
+    try {
+      const buf = Buffer.from(body.fileData, 'base64');
+      const path = 'avatars/' + id + '_' + Date.now() + '.' + ext;
+      const { error: upErr } = await supabase.storage.from('lab-files').upload(path, buf, { contentType: body.mimeType || 'image/png', upsert: true });
+      if (upErr) return json(res, 200, { success: false, message: 'Upload failed: ' + upErr.message });
+      const url = supabase.storage.from('lab-files').getPublicUrl(path).data.publicUrl;
+      await supabase.from('accounts').update({ avatar_url: url, updated_at: new Date().toISOString() }).eq('id', id);
+      return json(res, 200, { success: true, avatarUrl: url, message: 'Profile picture updated.' });
+    } catch (e) {
+      return json(res, 200, { success: false, message: 'Could not save the image.' });
+    }
   }
 
   if (action === 'register') {
@@ -92,15 +196,39 @@ export default async function handler(req, res) {
       lastName: acc.last_name,
       fullName: `${acc.last_name}, ${acc.first_name}`,
       email: acc.email || '',
+      avatarUrl: acc.avatar_url || '',
       completedDbModules,
       latestScores,
       inProgressModules,
       activities: (activities || []).map((a) => ({
         slug: a.slug, title: a.title, description: a.description,
         icon: a.icon, color: a.color, kind: a.kind, sort_order: a.sort_order,
+        topic: a.topic || 'System of Linear Equations', usage_instructions: a.usage_instructions || '',
       })),
       progress,
     });
+  }
+
+  // REVIEWS / RECOMMENDATIONS
+  if (action === 'listreviews') {
+    const { data } = await supabase.from('reviews').select('*').order('id', { ascending: false }).limit(50);
+    return json(res, 200, {
+      success: true,
+      reviews: (data || []).map((r) => ({ id: r.id, name: r.name, rating: r.rating, comment: r.comment, created_at: r.created_at })),
+    });
+  }
+  if (action === 'submitreview') {
+    const id = String(body.id || '').trim();
+    const rating = Math.min(5, Math.max(1, Number(body.rating) || 5));
+    const comment = String(body.comment || '').trim().slice(0, 2000);
+    const { data: acc } = await supabase.from('accounts').select('*').eq('id', id).maybeSingle();
+    if (!acc || acc.status !== 'approved') {
+      return json(res, 200, { success: false, message: 'Your account must be approved to post a review.' });
+    }
+    const { error } = await supabase.from('reviews').insert({
+      student_id: id, name: `${acc.first_name} ${acc.last_name}`.trim() || id, rating, comment,
+    });
+    return json(res, 200, { success: !error, message: error ? 'Could not submit the review.' : 'Thank you for your feedback!' });
   }
 
   return json(res, 400, { error: 'Unknown action' });

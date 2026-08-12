@@ -64,6 +64,8 @@ async function main() {
       color: a.color,
       kind: a.kind,
       definition: a.definition,
+      topic: a.topic || 'System of Linear Equations',
+      usage_instructions: a.usage_instructions || '',
       status: 'active',
       sort_order: a.sort_order,
     };

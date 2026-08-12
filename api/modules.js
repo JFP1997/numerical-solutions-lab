@@ -8,13 +8,14 @@
 //   * uploaded solutions must be PDF or images only
 //   * finished attempts expose a full per-step review (student vs correct)
 import { supabase, json, envReady } from '../lib/db.js';
-import { generateRandomProblem, getSteps, compareStep, validateQuizStep } from '../lib/solvers.js';
+import { generateRandomProblem, getSteps, compareStep, validateQuizStep, validateAllSteps, validateQuizSteps } from '../lib/solvers.js';
 
 const SOLVERS = { cramers: 1, gaussian: 1, gaussjordan: 1, jacobi: 1, seidel: 1 };
 const DEFAULT_GRADES = [100, 75, 60];
 const DEFAULT_ATTEMPT_LIMIT = 3;
 const DEFAULT_TIME_LIMIT_MIN = 20;
-const ALLOWED_UPLOAD = ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp'];
+// PDF + every common image format (incl. HEIC/HEIF, TIFF, BMP, SVG, AVIF, ICO).
+const ALLOWED_UPLOAD = ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'svg', 'avif', 'ico', 'img'];
 
 async function getAccount(id) {
   const { data } = await supabase.from('accounts').select('*').eq('id', id.trim()).maybeSingle();
@@ -175,7 +176,8 @@ function buildReview(kind, def, solver, prob, answers, attempts) {
         cells[k] = {
           student: sv,
           correct: String(to[k] ?? ''),
-          isCorrect: !(sv === '' || isNaN(num) || Math.abs(Number(to[k]) - num) > 0.05),
+          // Round-off tolerance: answers rounded to 5 decimal places (±2×10⁻⁵).
+          isCorrect: !(sv === '' || isNaN(num) || Math.abs(Number(to[k]) - num) > 2e-5),
         };
       }
     }
@@ -207,6 +209,36 @@ export default async function handler(req, res) {
   const kind = activity.kind || 'linear-system';
   const solver = def.solver && SOLVERS[def.solver] ? def.solver : slug;
   const cfg = actConfig(def);
+
+  // PRACTICE MODE — independent of any real attempt: unlimited tries, no timer,
+  // no upload; results go ONLY to practice_attempts.
+  if (action === 'practice-start') {
+    const p = practiceProblem(kind, solver);
+    return json(res, 200, { success: true, status: 'practice', kind, matrixA: p.matrixA, vectorB: p.vectorB, targetN: p.targetN });
+  }
+  if (action === 'practice-validate') {
+    const stepNum = Number(body.stepNum);
+    const probP = { matrixA: body.matrixA, vectorB: body.vectorB, targetN: body.targetN };
+    const studentAns = (body.answers && body.answers[stepNum]) || {};
+    let cells;
+    if (kind === 'quiz') cells = validateQuizStep(def, stepNum, studentAns);
+    else cells = compareStep(solver, stepNum, getSteps(solver, probP)[stepNum] || {}, studentAns);
+    const vals = Object.values(cells);
+    const isCorrect = vals.length > 0 && vals.every(Boolean);
+    return json(res, 200, { isCorrect, cells, correctValues: practiceCorrectValues(kind, def, solver, stepNum, probP) });
+  }
+  if (action === 'practice-finish') {
+    const answers = body.answers || {};
+    const probP = { matrixA: body.matrixA, vectorB: body.vectorB, targetN: body.targetN };
+    const total = (def.steps || []).length;
+    let score = 0;
+    if (kind === 'quiz') score = validateQuizSteps(def, answers).score;
+    else score = validateAllSteps(solver, probP, answers).score;
+    const { error } = await supabase.from('practice_attempts').insert({
+      student_id: id, activity: slug, matrix_a: probP.matrixA, vector_b: probP.vectorB, target_n: probP.targetN, score, answers,
+    });
+    return json(res, 200, { success: !error, score, total, message: error ? 'Could not save the practice attempt.' : undefined });
+  }
 
   // START (or resume) — blocks starting another activity while one is open.
   if (action === 'start') {
@@ -286,7 +318,9 @@ export default async function handler(req, res) {
   const open = await getOpenAttempt(id, slug);
   if (!open) return json(res, 200, { success: false, message: 'No active attempt. Please start the activity again.' });
   const prob = { matrixA: open.matrix_a, vectorB: open.vector_b, targetN: open.target_n };
-  const expired = isExpired(open.started_at, cfg.timeLimitMin);
+  // Once the student stops the timer (after the last step) the countdown is
+  // bypassed so they have unlimited time to upload their solution.
+  const expired = !open.timer_stopped_at && isExpired(open.started_at, cfg.timeLimitMin);
 
   // VALIDATE — single step or all steps (3-attempt grading + reveal).
   if (action === 'validate') {
@@ -423,5 +457,36 @@ export default async function handler(req, res) {
     });
   }
 
+  // STOP TIMER — allowed once all steps are done (or anytime the attempt is
+  // open). Bypasses the countdown so the student can upload at leisure.
+  if (action === 'stoptimer') {
+    if (!open) return json(res, 200, { success: false, message: 'No active attempt.' });
+    if (open.timer_stopped_at) return json(res, 200, { success: true, alreadyStopped: true });
+    const { error } = await supabase.from('attempts').update({ timer_stopped_at: new Date().toISOString() }).eq('id', open.id);
+    return json(res, 200, { success: !error, message: error ? 'Could not stop the timer.' : undefined });
+  }
+
   return json(res, 400, { error: 'Unknown action' });
+}
+
+// ---- PRACTICE MODE ----
+// Unrelated to the real module: unlimited attempts, no timer, no upload, and
+// the results are stored ONLY in practice_attempts (never scores/progress).
+// PRACTICE START — a fresh random problem every time (Math.random, unseeded).
+function practiceProblem(kind, solver) {
+  if (kind === 'linear-system') {
+    const exact = ['cramers', 'gaussian', 'gaussjordan'].includes(solver);
+    return generateRandomProblem(undefined, exact ? 'exact' : 'iterative');
+  }
+  return { matrixA: null, vectorB: null, targetN: 0 };
+}
+
+function practiceCorrectValues(kind, def, solver, stepNum, prob) {
+  if (kind === 'quiz') {
+    const step = (def.steps || []).find((x) => Number(x.key) === Number(stepNum));
+    const o = {};
+    ((step && step.inputs) || []).forEach((inp) => { o[inp.key] = String(inp.expected ?? ''); });
+    return o;
+  }
+  return getSteps(solver, prob)[stepNum] || {};
 }

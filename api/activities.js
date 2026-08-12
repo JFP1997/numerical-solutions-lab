@@ -9,6 +9,8 @@ function summarize(a) {
     icon: a.icon,
     color: a.color,
     kind: a.kind,
+    topic: a.topic || 'System of Linear Equations',
+    usage_instructions: a.usage_instructions || '',
     sort_order: a.sort_order,
   };
 }
@@ -61,6 +63,8 @@ export default async function handler(req, res) {
         icon: a.icon,
         color: a.color,
         kind: a.kind,
+        topic: a.topic || 'System of Linear Equations',
+        usage_instructions: a.usage_instructions || '',
         definition: a.definition,
       },
     });

@@ -238,13 +238,41 @@ are needed.
   next started, so there is never a resume path. An admin can still reset a
   module to allow a retake.
 
-### Elimination formula bar (Gaussian / Gauss-Jordan)
-- A sticky **formula bar** now appears on the right side of the workspace for
-  `gaussian` and `gaussjordan`. It restates the elimination method and reveals
-  the correct row operations for the student's actual problem as attempts are
-  used: 0 attempts → general method; 1 attempt → the exact
-  `Rᵢ ← m·Rₚ − n·Rᵢ` operations with numbers; 2 attempts → the correct resulting
-  matrix rows. The 3rd failed attempt keeps the built-in full reveal.
+## 8) Round-3 features (2026-08-12)
+
+- **5-decimal rounding**: numeric answers are graded to **±2×10⁻⁵** (answers
+  rounded to 5 decimal places); displayed solutions are rounded to 5 places.
+  Rounding is mentioned in each module's instructions.
+- **Password reset (email)**: "Forgot password?" on the login page issues a
+  token and emails a **custom** reset link (`lib/email.js` — Resend when
+  `RESEND_API_KEY` is set; otherwise the link is shown in dev). Reset links are
+  valid 1 hour. Profile → **Change password** requires the current password.
+- **Profile**: edit name/email and upload a **profile picture** (stored in
+  `lab-files/avatars/`, shown in the sidebar + hero). Requires the current
+  password.
+- **Topics**: activities are grouped by a **topic** (default "System of Linear
+  Equations") shown to students; admin-customizable in the builder.
+- **Module instructions**: an **i** icon on every module card and an **ℹ
+  Instructions** button in the module top bar open a usage-info modal
+  (don't refresh/leave, rounding limits, upload required, stop-timer note). The
+  text is admin-customizable per activity (`usage_instructions`).
+- **File types**: solution uploads accept PDF + all image types
+  (png/jpg/jpeg/gif/webp/bmp/tif/tiff/heic/heif/svg/avif/ico).
+- **Stop timer**: after the last step is completed a **⏹ Stop timer** button
+  appears; it bypasses the countdown (persisted via `attempts.timer_stopped_at`)
+  so students can upload at their own pace.
+- **Practice mode**: each module has a **🧪 Practice** button — unlimited
+  attempts, no timer, no upload, a **💡 Show answer** guess feature, and results
+  are stored in a separate **`practice_attempts`** table (never the real scores).
+- **UI/UX**: author **footer** with the creator's social links, star **reviews**
+  section (students post; instructors moderate/delete), name + ID shown
+  throughout the instructor monitoring tables, and general visual polish.
+- **DB**: migration `0005` (avatar, topic, usage_instructions, timer_stopped_at,
+  password_resets, practice_attempts, reviews). Re-run `npm run db:migrate` and
+  `npm run db:seed`.
+- **Elimination formula bar** (from the earlier round): Gaussian / Gauss-Jordan
+  show a sticky side bar that restates the method and progressively reveals the
+  exact row operations as attempts are used.
 
 ## 7) Audit run (2026-08-11) — all 5 modules + both portals verified
 

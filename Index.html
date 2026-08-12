@@ -283,6 +283,56 @@
     .preview-activity .vstep { box-shadow: none; }
     .quiz-step .b-row input, .quiz-step .b-row select { padding: 7px 8px; border: 1px solid var(--border); border-radius: 8px; font-size: 13px; }
 
+    /* Author footer */
+    .app-footer { border-top: 1px solid var(--border); background: linear-gradient(180deg, #141a2e, #1e2440); color: #c6cbe0; margin-top: 40px; }
+    .af-inner { max-width: 980px; margin: 0 auto; padding: 22px 16px; display: flex; align-items: center; gap: 14px; flex-wrap: wrap; justify-content: space-between; }
+    .af-left { display: flex; align-items: center; gap: 12px; }
+    .af-logo { width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center; font-size: 20px; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
+    .af-sub { font-size: 12px; color: #8b94b5; }
+    .af-social { display: flex; gap: 10px; }
+    .af-btn { display: inline-flex; align-items: center; gap: 6px; background: rgba(255,255,255,.08); color: #e7ebfa; text-decoration: none; padding: 9px 14px; border-radius: 10px; font-size: 13px; font-weight: 600; transition: background .15s ease, transform .06s ease; }
+    .af-btn:hover { background: rgba(255,255,255,.18); transform: translateY(-1px); }
+
+    /* Home cards */
+    .mc-top { display: flex; align-items: center; gap: 10px; }
+    .info-btn { margin-left: auto; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #c7d2fe; background: #eef2ff; color: var(--primary); font-weight: 800; font-size: 14px; font-style: italic; display: grid; place-items: center; cursor: pointer; }
+    .info-btn:hover { background: var(--primary); color: #fff; }
+    .mc-actions { display: flex; gap: 8px; }
+    .mc-actions .btn { flex: 1; }
+    .hero-avatar { width: 58px; height: 58px; border-radius: 50%; object-fit: cover; border: 3px solid rgba(255,255,255,.35); }
+
+    /* Info modal */
+    .info-ico { width: 30px; height: 30px; border-radius: 50%; background: #eef2ff; display: inline-grid; place-items: center; }
+    .info-body { font-size: 14px; }
+    .info-usage { background: #f7f7fd; border-left: 4px solid var(--primary); border-radius: 10px; padding: 14px 16px; line-height: 1.7; color: var(--ink); }
+
+    /* Reviews */
+    .reviews-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 12px; }
+    .review-card { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 14px 16px; }
+    .rc-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px; }
+    .stars-sm { color: #f59e0b; letter-spacing: 2px; }
+    .rc-date { font-size: 11px; }
+    .review-form { background: var(--card); border-radius: var(--radius); box-shadow: var(--shadow); padding: 16px; margin-top: 12px; }
+    .review-form h4 { margin-bottom: 10px; }
+    .review-form textarea { width: 100%; padding: 10px; border: 1px solid var(--border); border-radius: 10px; font-size: 14px; resize: vertical; margin-bottom: 10px; outline: none; }
+    .review-form textarea:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(79,70,229,.12); }
+    .stars { display: inline-flex; gap: 2px; }
+    .star { font-size: 26px; color: #d6dae6; cursor: pointer; transition: transform .06s ease, color .12s ease; }
+    .star.on { color: #f59e0b; }
+    .star:hover { transform: scale(1.15); }
+
+    /* Profile */
+    .profile-wrap { max-width: 560px; margin: 0 auto; }
+    .profile-card { background: var(--card); border-radius: 20px; box-shadow: var(--shadow); padding: 24px; }
+    .pf-head { display: flex; align-items: center; gap: 10px; margin-bottom: 14px; }
+    .pf-head h2 { margin: 0; }
+    .pf-logo { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; background: #eef2ff; }
+    .pf-avatar-row { display: flex; align-items: center; gap: 14px; margin-bottom: 18px; }
+    .pf-avatar { width: 76px; height: 76px; border-radius: 50%; object-fit: cover; border: 3px solid #eef2ff; }
+    .pf-ph { display: grid; place-items: center; font-weight: 800; font-size: 26px; color: #fff; background: linear-gradient(135deg, var(--primary), var(--primary-2)); }
+    .profile-card h3 { font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .4px; margin: 18px 0 8px; }
+    .side-avatar { width: 34px; height: 34px; border-radius: 50%; object-fit: cover; border: 2px solid rgba(255,255,255,.2); margin-bottom: 6px; }
+
     #loading { position: fixed; inset: 0; background: rgba(255,255,255,.6); backdrop-filter: blur(2px); display: none; place-items: center; z-index: 50; }
     #loading.show { display: grid; }
     .spinner { width: 44px; height: 44px; border-radius: 50%; border: 4px solid #e5e7eb; border-top-color: var(--primary); animation: spin .8s linear infinite; }
@@ -347,6 +397,25 @@
       _adminTab: 'overview',
       _actTab: 'catalog',
       _quizSteps: null,
+      // Practice mode (separate from real modules)
+      practice: false,
+      practiceProblem: null,
+      practiceAnswers: {},
+      practiceStatus: {},
+      practiceFeedback: {},
+      practiceRevealed: {},
+      practiceResult: null,
+      // Stop-timer after the last step
+      timerStopped: false,
+      // Password reset flow
+      resetToken: '',
+      resetId: '',
+      // Reviews
+      reviews: [],
+      practiceShow: {},
+      practiceSlug: '',
+      _reviewStar: 5,
+      _avatarData: null,
     };
 
     const META_FALLBACK = {
@@ -360,6 +429,9 @@
     // ---------- Helpers ----------
     const esc = (s) => String(s ?? '').replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
     const fmt = (n) => { const v = Number(n); return isFinite(v) ? String(v) : '–'; };
+    // Display an answer rounded to 5 decimal places (answers are graded to
+    // ±2×10⁻⁵, i.e. 5-decimal rounding).
+    const fmtA = (n) => { const v = Number(n); return isFinite(v) ? String(Math.round(v * 1e5) / 1e5) : '–'; };
     const initials = (st) => esc(((st.firstName||'?')[0] || '') + ((st.lastName||'?')[0] || '')).toUpperCase();
     const actIcon = (a) => (a && a.icon) || (META_FALLBACK[a && a.slug] ? META_FALLBACK[a.slug].icon : '▸');
     const actColor = (a) => (a && a.color) || (META_FALLBACK[a && a.slug] ? META_FALLBACK[a.slug].color : '#4f46e5');
@@ -418,7 +490,11 @@
         case 'pending': renderPending(); break;
         case 'home': renderHome(); break;
         case 'activity': renderActivity(); break;
+        case 'practice': renderPractice(); break;
         case 'results': renderResults(); break;
+        case 'profile': renderProfile(); break;
+        case 'forgot': renderForgot(); break;
+        case 'resetpass': renderResetPass(); break;
         case 'admin': renderAdmin(); break;
       }
       typeset();
@@ -433,12 +509,21 @@
       if (inLockedModule() && view !== 'activity') {
         // Leaving an open module forfeits it and records the accumulated score.
         forfeitAttempt();
+        toggleSide(false);
+        return;
+      }
+      if (S.view === 'practice' && view !== 'practice') {
+        practiceFinish();
+        toggleSide(false);
+        return;
       }
       toggleSide(false);
       setView(view);
     }
     function openActivity(slug) {
       if (inLockedModule()) { toast('Finish your current module first.'); return; }
+      // Leaving practice mode (not recorded unless finished via its button).
+      S.practice = false; S.practiceSlug = '';
       toggleSide(false);
       setLoading(true);
       google.script.run
@@ -482,16 +567,18 @@
           <div class="nav-label">Activities</div>
           ${items || '<div class="nav-label">No activities yet</div>'}
           <div class="nav-spacer"></div>
+          <button class="nav-item ${opts.profile ? 'active' : ''}" onclick="go('profile')"><span class="n-ico">👤</span>Profile</button>
           <button class="nav-item nav-logout" onclick="logout()"><span class="n-ico">⎋</span>Log out</button>`;
       }
       const who = S.isAdmin ? (S.staff ? S.staff.name : 'Instructor') : (st ? st.firstName + ' ' + st.lastName : '');
       const whoId = S.isAdmin ? 'admin' : (st ? st.id : '');
+      const avatar = (st && st.avatarUrl) ? `<img class="side-avatar" src="${esc(st.avatarUrl)}" alt="">` : '';
       return `
         <div class="side-grip" onmouseenter="if(!S.sideOpen)toggleSide(true)"></div>
         <div id="scrim" class="scrim" onclick="toggleSide(false)"></div>
         <aside class="side" id="side" onmouseleave="toggleSide(false)">
           <div class="side-brand"><span class="logo">∑</span> Numerical <b style="color:#fff">Lab</b></div>
-          <div class="side-user"><b>${esc(who)}</b>${esc(whoId)}</div>
+          <div class="side-user">${avatar}<span><b>${esc(who)}</b>${esc(whoId)}</span></div>
           ${navItems}
         </aside>
         <header class="topbar">
@@ -500,7 +587,16 @@
           <div class="tb-spacer"></div>
           ${opts.actions || ''}
         </header>
-        <main class="lms-main">${mainHTML}</main>`;
+        <main class="lms-main">${mainHTML}</main>
+        <footer class="app-footer">
+          <div class="af-inner">
+            <div class="af-left"><span class="af-logo">∑</span><div><b>Jhundel Pajarillaga</b><div class="af-sub">Numerical Solutions Laboratory · © 2026</div></div></div>
+            <div class="af-social">
+              <a class="af-btn" href="https://www.facebook.com/jhundelfactor.pajarillaga" target="_blank" rel="noopener">📘 Facebook</a>
+              <a class="af-btn" href="https://www.youtube.com/channel/UCvhXkgt40YoRcYRb8qu3ePg" target="_blank" rel="noopener">▶️ YouTube</a>
+            </div>
+          </div>
+        </footer>`;
     }
     function backHome() { go('home'); }
 
@@ -530,7 +626,7 @@
             </form>
             ${staff
               ? '<div><button class="linklike" onclick="S.loginMode=\'student\'; renderLogin();">← Back to student login</button></div>'
-              : '<div><button class="linklike" onclick="setView(\'register\')">New student? Register</button></div><button class="stafflink" onclick="S.loginMode=\'staff\'; renderLogin();">Staff access</button>'}
+              : '<div><button class="linklike" onclick="setView(\'register\')">New student? Register</button> <button class="linklike" onclick="setView(\'forgot\')">Forgot password?</button></div><button class="stafflink" onclick="S.loginMode=\'staff\'; renderLogin();">Staff access</button>'}
           </div>
         </div>`;
       if (staff) {
@@ -669,13 +765,38 @@
       if (S.view === 'activity' && S.activity && S.student) forfeitAttempt();
       try { localStorage.removeItem('numsol_id'); } catch (e) {}
       S.student = null; S.activity = null; S.problem = null; S.answers = {}; S.stepStatus = {}; S.feedback = {}; S.revealed = {}; S.stepAttempts = {};
-      S.pendingFile = null; S.lastResult = null; S.review = null; S.timerExpired = false; S.deadline = null; S.tabSwitches = 0;
+      S.pendingFile = null; S.lastResult = null; S.review = null; S.timerExpired = false; S.deadline = null; S.tabSwitches = 0; S.timerStopped = false;
+      S.practice = false; S.practiceSlug = ''; S.practiceAnswers = {}; S.practiceStatus = {}; S.practiceFeedback = {}; S.practiceRevealed = {}; S.practiceShow = {}; S.practiceResult = null;
+      S.resetToken = ''; S.resetId = ''; S._avatarData = null; S._reviewStar = 5;
       S.isAdmin = false; S.staff = null; S._adminData = null; S._adminUser = ''; S._adminPass = '';
       S.loginMode = 'student';
       setView('login');
     }
 
     // ---------- Home ----------
+    function actCard(a, prog) {
+      const isInProgress = prog.status === 'In Progress';
+      const isDone = prog.status === 'Finished';
+      const score = prog.score;
+      let pill, btn, btnCls, sub;
+      if (isInProgress) { pill = '<span class="pill warn">In Progress</span>'; btn = 'Start'; btnCls = 'primary'; sub = 'A previous attempt was left unfinished — starting will forfeit it and record your score'; }
+      else if (isDone) { pill = '<span class="pill ok">Finished · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Review'; btnCls = 'ghost'; sub = a.description || 'Completed — review your answers'; }
+      else { pill = '<span class="pill ' + (a.kind === 'quiz' ? 'qz' : 'muted') + '">' + (a.kind === 'quiz' ? 'Quiz' : 'Pending') + '</span>'; btn = 'Start'; btnCls = 'primary'; sub = a.description || 'Not started'; }
+      return `
+        <div class="module-card" style="--mc:${actColor(a)}">
+          <div class="mc-top">
+            <div class="mc-icon">${esc(actIcon(a))}</div>
+            <button class="info-btn" onclick="openInfoModal('${a.slug}')" title="Module instructions">i</button>
+          </div>
+          <div class="mc-body"><h4>${esc(a.title)}</h4><p>${esc(sub)}</p></div>
+          ${pill}
+          <div class="mc-actions">
+            <button class="btn ghost sm" onclick="openPractice('${a.slug}')" title="Practice mode — unlimited attempts, no timer, not graded">🧪 Practice</button>
+            <button class="btn ${btnCls} sm" onclick="${isDone ? 'openFinished(\'' + a.slug + '\')' : 'openActivity(\'' + a.slug + '\')'}">${btn}</button>
+          </div>
+        </div>`;
+    }
+
     function renderHome() {
       const st = S.student;
       if (!st) return setView('login');
@@ -683,37 +804,30 @@
       const progress = st.progress || {};
       const completed = activities.filter(a => (progress[a.slug] || {}).status === 'Finished');
       const pct = activities.length ? Math.round(completed.length / activities.length * 100) : 0;
-
-      const cards = activities.map(a => {
-        const prog = progress[a.slug] || {};
-        const isInProgress = prog.status === 'In Progress';
-        const isDone = prog.status === 'Finished';
-        const score = prog.score;
-        let pill, btn, btnCls, sub;
-        if (isInProgress) { pill = '<span class="pill warn">In Progress</span>'; btn = 'Start'; btnCls = 'primary'; sub = 'A previous attempt was left unfinished — starting will forfeit it and record your score'; }
-        else if (isDone) { pill = '<span class="pill ok">Finished · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Review'; btnCls = 'ghost'; sub = a.description || 'Completed — review your answers'; }
-        else { pill = '<span class="pill ' + (a.kind === 'quiz' ? 'qz' : 'muted') + '">' + (a.kind === 'quiz' ? 'Quiz' : 'Pending') + '</span>'; btn = 'Start'; btnCls = 'primary'; sub = a.description || 'Not started'; }
-        return `
-          <div class="module-card" style="--mc:${actColor(a)}">
-            <div class="mc-icon">${esc(actIcon(a))}</div>
-            <div class="mc-body"><h4>${esc(a.title)}</h4><p>${esc(sub)}</p></div>
-            ${pill}
-            <button class="btn ${btnCls}" onclick="${isDone ? 'openFinished(\'' + a.slug + '\')' : 'openActivity(\'' + a.slug + '\')'}">${btn}</button>
-          </div>`;
-      }).join('');
+      const byTopic = {};
+      activities.forEach(a => { const t = (a.topic || 'Activities').trim() || 'Activities'; (byTopic[t] = byTopic[t] || []).push(a); });
+      let sections = '';
+      Object.keys(byTopic).forEach(t => {
+        sections += '<div class="section-title">📚 ' + esc(t) + ' <span class="muted" style="font-size:12px">(' + byTopic[t].length + ')</span></div><div class="modules">' +
+          byTopic[t].map(a => actCard(a, progress[a.slug] || {})).join('') + '</div>';
+      });
+      const heroAvatar = st.avatarUrl
+        ? '<img class="hero-avatar" src="' + esc(st.avatarUrl) + '" alt="profile">'
+        : '<div class="avatar">' + initials(st) + '</div>';
 
       document.getElementById('app').innerHTML = shell(`
         <section class="hero">
-          <div class="avatar">${initials(st)}</div>
+          ${heroAvatar}
           <div>
             <h2>${esc(st.firstName)} ${esc(st.lastName)}</h2>
             <p>ID: ${esc(st.id)} · ${completed.length} of ${activities.length} activities completed</p>
           </div>
           <div class="ring" style="--p:${pct}"><span>${pct}%</span></div>
         </section>
-        <div class="section-title">📚 All activities</div>
-        <div class="modules">${cards || '<p class="muted">No activities available yet. Check back soon!</p>'}</div>
+        ${sections || '<p class="muted">No activities available yet. Check back soon!</p>'}
+        ${reviewsSectionHTML()}
       `, { title: 'Home', home: true, actions: '<button class="btn ghost sm" onclick="refreshHome()">⟳ Refresh</button>' });
+      loadReviews();
     }
 
     function refreshHome() {
@@ -729,6 +843,410 @@
         })
         .withFailureHandler(err => { setLoading(false); toast('Could not refresh: ' + err.message); })
         .getActivities(S.student.id);
+    }
+
+    // ============================================================
+    // Module usage instructions ("i" info modal) — admin-customizable.
+    // ============================================================
+    const DEFAULT_USAGE_TEXT =
+      'Before you start:\n' +
+      '• Do NOT refresh, close, or leave the module — leaving forfeits your attempt and records your current score. There is no resume.\n' +
+      '• You cannot start another activity until this one is submitted.\n' +
+      '• Round every answer to 5 decimal places. Round-off tolerance is ±2×10⁻⁵.\n' +
+      '• A solution file (PDF or image) is REQUIRED before you can submit.\n' +
+      '• There is a time limit per module (configurable by your instructor). After completing the last step you can press Stop Timer to upload at your own pace.\n' +
+      '• Each step allows up to 3 attempts (100 / 75 / 60 points); a wrong 3rd attempt reveals the correct answer.';
+
+    function openInfoModal(slug) {
+      let usage = '';
+      if (S.student && S.student.activities) {
+        const a = S.student.activities.find(x => x.slug === slug);
+        if (a && a.usage_instructions) usage = a.usage_instructions;
+      }
+      if (!usage && S.activity && S.activity.slug === slug) usage = S.activity.usage_instructions || '';
+      usage = usage || DEFAULT_USAGE_TEXT;
+      showInfoModal((S.student && S.student.activities ? S.student.activities.find(x => x.slug === slug) : null), usage);
+    }
+    function showInfoModal(activity, usage) {
+      const title = activity ? activity.title : 'Module instructions';
+      let ov = document.getElementById('infoModal');
+      if (!ov) {
+        ov = document.createElement('div');
+        ov.id = 'infoModal';
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(15,20,40,.55);z-index:80;display:grid;place-items:center;padding:20px;';
+        ov.innerHTML = '<div style="background:#fff;border-radius:16px;max-width:560px;width:100%;max-height:88vh;overflow:auto;padding:22px;box-shadow:0 20px 60px rgba(0,0,0,.4)">' +
+          '<div style="display:flex;align-items:center;gap:10px;margin-bottom:12px"><h3 style="flex:1;margin:0;display:flex;align-items:center;gap:8px"><span class="info-ico">ℹ️</span><span id="infoTitle"></span></h3>' +
+          '<button class="btn ghost sm" onclick="closeInfoModal()">✕ Close</button></div><div id="infoBody" class="info-body"></div></div>';
+        document.body.appendChild(ov);
+      }
+      document.getElementById('infoTitle').textContent = title;
+      document.getElementById('infoBody').innerHTML = '<div class="info-usage">' + esc(usage).replace(/\n/g, '<br>') + '</div>';
+      ov.style.display = 'grid';
+    }
+    function closeInfoModal() {
+      const o = document.getElementById('infoModal');
+      if (o) o.style.display = 'none';
+    }
+    function openActivityInfo() {
+      if (S.activity) openInfoModal(S.activity.slug);
+    }
+
+    // ============================================================
+    // Reviews / recommendations
+    // ============================================================
+    function reviewsSectionHTML() {
+      const canReview = S.student && !S.isAdmin;
+      return `
+        <div class="section-title">💬 Student reviews &amp; recommendations</div>
+        <div id="reviewsBox" class="reviews-box"><p class="muted">Loading reviews…</p></div>
+        ${canReview ? `
+        <div class="review-form">
+          <h4>Share your experience</h4>
+          <div class="b-row" style="align-items:center">
+            <div class="stars" id="reviewStars">${[1, 2, 3, 4, 5].map(n => '<span data-v="' + n + '" class="star' + (n <= 5 ? ' on' : '') + '" onclick="setReviewStar(' + n + ')">★</span>').join('')}</div>
+            <span class="muted" id="reviewStarLabel">5 / 5</span>
+          </div>
+          <textarea id="reviewComment" rows="3" maxlength="2000" placeholder="What did you like? Any recommendations for your instructor?"></textarea>
+          <button class="btn primary sm" onclick="submitReview()">Post review</button>
+        </div>` : ''}`;
+    }
+    function loadReviews() {
+      google.script.run
+        .withSuccessHandler(res => {
+          S.reviews = (res && res.reviews) || [];
+          const box = document.getElementById('reviewsBox');
+          if (!box) return;
+          if (!S.reviews.length) { box.innerHTML = '<p class="muted">No reviews yet — be the first to share your experience!</p>'; return; }
+          box.innerHTML = '<div class="reviews-list">' + S.reviews.map(r => `
+            <div class="review-card">
+              <div class="rc-head"><b>${esc(r.name)}</b><span class="stars-sm">${'★'.repeat(Math.max(1, Math.min(5, Number(r.rating) || 5)))}</span></div>
+              <p>${esc(r.comment || '')}</p>
+              <span class="muted rc-date">${esc(String(r.created_at || '').slice(0, 10))}</span>
+            </div>`).join('') + '</div>';
+        })
+        .withFailureHandler(() => { const b = document.getElementById('reviewsBox'); if (b) b.innerHTML = ''; })
+        .listReviews();
+    }
+    function setReviewStar(n) {
+      S._reviewStar = n;
+      document.querySelectorAll('#reviewStars .star').forEach(s => s.classList.toggle('on', Number(s.getAttribute('data-v')) <= n));
+      const l = document.getElementById('reviewStarLabel');
+      if (l) l.textContent = n + ' / 5';
+    }
+    function submitReview() {
+      const rating = S._reviewStar || 5;
+      const comment = (document.getElementById('reviewComment') || {}).value || '';
+      if (!comment.trim()) return toast('Write a short review first.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => { setLoading(false); if (res && res.success) { toast(res.message || 'Thank you!'); renderHome(); } else toast((res && res.message) || 'Could not submit.'); })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .submitReview(S.student.id, rating, comment);
+    }
+
+    // ============================================================
+    // Practice mode — unlimited, no timer, no upload, not graded.
+    // ============================================================
+    const currentProblem = () => (S.practice ? S.practiceProblem : S.problem);
+
+    function openPractice(slug) {
+      if (inLockedModule()) { toast('Finish your current module first.'); return; }
+      toggleSide(false);
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(act => {
+          setLoading(false);
+          if (!act || !act.success || !act.activity) { toast('Could not load activity.'); return; }
+          S.practice = true;
+          S.practiceSlug = slug;
+          S.activity = act.activity;
+          S.definition = act.activity.definition || { steps: [] };
+          S.practiceAnswers = {}; S.practiceStatus = {}; S.practiceFeedback = {}; S.practiceRevealed = {}; S.practiceShow = {};
+          S.currentStep = 1;
+          startPractice(slug);
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .getActivityDefinition(slug);
+    }
+    function startPractice(slug) {
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success) {
+            S.practiceProblem = { matrixA: res.matrixA, vectorB: res.vectorB, targetN: res.targetN };
+            setView('practice');
+          } else toast((res && res.message) || 'Could not start practice.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .practiceStart(S.student.id, slug);
+    }
+    function practiceStepBody(step, reveal) {
+      const ans = S.practiceAnswers[step.key] || {};
+      if (step.matrix) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + matrixInputGrid(ans, reveal);
+      if (step.setup) return '<div class="vstep-prompt">' + (step.prompt || '') + '</div>' + iterativeSetupEquations(ans, reveal);
+      const fields = (step.inputs || []).map(inp => `<label class="field"><span>${inp.label || inp.key}</span>${inputControl(inp, ans, reveal)}</label>`).join('');
+      return '<div class="vstep-prompt">' + (step.prompt || '') + '</div><div class="fieldgrid">' + fields + '</div>';
+    }
+    function renderPractice() {
+      const activity = S.activity;
+      const def = S.definition || { steps: [] };
+      const steps = (def.steps || []).slice().sort((a, b) => Number(a.key) - Number(b.key));
+      const isLinear = (activity.kind || 'linear-system') === 'linear-system';
+      const currentKey = Number(S.currentStep);
+      const revealedSteps = steps.filter(s => Number(s.key) <= currentKey);
+      const stepCards = revealedSteps.map(s => {
+        const isActive = Number(s.key) === currentKey;
+        const done = S.practiceStatus[s.key] === 'correct';
+        const showAns = !!(S.practiceShow[s.key] && S.practiceRevealed[s.key]);
+        let body = '';
+        if (isActive) {
+          const reveal = showAns ? S.practiceRevealed[s.key] : null;
+          body = `<div class="vstep-body">
+            ${practiceStepBody(s, reveal)}
+            <div class="vstep-actions">
+              <button class="btn primary" onclick="practiceCheck(${s.key})">Check</button>
+              <button class="btn ghost" onclick="practiceShow(${s.key})">💡 Show answer</button>
+              ${done ? '<button class="btn success" onclick="practiceNext(' + s.key + ')">Next →</button>' : ''}
+            </div>
+          </div>`;
+        } else if (done) {
+          body = '<div class="vstep-body"><div class="reveal-note" style="background:#dcfce7;border-color:#bbf7d0;color:#166534">✓ Correct</div></div>';
+        }
+        return `<div class="vstep ${isActive ? 'active' : ''} ${done ? 'done' : ''}">
+          <div class="vstep-head"><span class="vstep-badge">${done ? '✓' : s.key}</span>
+            <span class="vstep-title">Step ${s.key} — ${s.title || ''}</span>
+            ${done ? '<span class="vstep-status ok">correct</span>' : (isActive ? '<span class="vstep-status">practice</span>' : '')}
+          </div>${body}</div>`;
+      }).join('');
+      const actions = `
+        <span class="timerbox" style="background:#dcfce7;border-color:#bbf7d0;color:#16a34a">🧪 Practice · no timer</span>
+        <button class="btn ghost sm" onclick="practiceFinish()">Finish &amp; Exit</button>`;
+      const isElim = activity.slug === 'gaussian' || activity.slug === 'gaussjordan';
+      const inner = `
+        <div class="locknote" style="background:#dcfce7;border-color:#bbf7d0;color:#166534">🧪 Practice mode — unlimited attempts, no timer, and results are NOT counted in your module score. Great for review!</div>
+        ${isLinear ? `
+        <section class="system-panel"><div class="sp-kicker">Practice system of linear equations</div><div class="eq">${systemLatex()}</div></section>` : ''}
+        ${def.instructions ? `<div class="instructions">${def.instructions}</div>` : ''}
+        <div class="vsteps">${stepCards}</div>`;
+      document.getElementById('app').innerHTML = shell(
+        isElim ? '<div class="act-layout"><div class="act-main">' + inner + '</div>' + formulaBarHTML() + '</div>' : inner,
+        { title: '🧪 Practice — ' + esc(activity.title), activeSlug: activity.slug, actions });
+      typeset();
+    }
+    function practiceCheck(step) {
+      const ans = S.practiceAnswers[step] || {};
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          S.practiceFeedback[step] = res.cells || {};
+          S.practiceRevealed[step] = res.correctValues || {};
+          S.practiceStatus[step] = res.isCorrect ? 'correct' : 'wrong';
+          if (res.isCorrect) { toast('✅ Correct!'); practiceNext(step); }
+          else { toast('Not yet — try again or press Show answer.'); applyPracticeFeedback(step, res.cells); renderPractice(); }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .practiceValidate(S.student.id, S.practiceSlug, step, ans, S.practiceProblem.matrixA, S.practiceProblem.vectorB, S.practiceProblem.targetN);
+    }
+    function applyPracticeFeedback(stepKey, cells) {
+      const inputs = document.querySelectorAll('.vstep input[data-key], .vstep select[data-key]');
+      inputs.forEach(inp => {
+        const k = inp.getAttribute('data-key');
+        inp.classList.remove('ok', 'bad');
+        if (cells[k] === true) inp.classList.add('ok');
+        else if (cells[k] === false) inp.classList.add('bad');
+      });
+    }
+    function practiceShow(step) { S.practiceShow[step] = true; renderPractice(); }
+    function practiceNext(step) {
+      const keys = (S.definition.steps || []).map(s => Number(s.key)).sort((a, b) => a - b);
+      const idx = keys.indexOf(Number(step));
+      S.currentStep = (idx >= 0 && idx < keys.length - 1) ? keys[idx + 1] : Number(step);
+      renderPractice();
+    }
+    function practiceFinish() {
+      if (!S.student || !S.practiceSlug) { S.practice = false; setView('home'); return; }
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          const score = (res && res.score != null) ? res.score : 0;
+          S.practiceResult = { score: score, total: (res && res.total) || 0 };
+          S.practice = false;
+          toast('Practice recorded — ' + score + '% (not counted in your module score).');
+          setView('home');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .practiceFinish(S.student.id, S.practiceSlug, S.practiceAnswers, S.practiceProblem.matrixA, S.practiceProblem.vectorB, S.practiceProblem.targetN);
+    }
+
+    // ============================================================
+    // Stop timer (after the last step) + profile + forgot/reset password
+    // ============================================================
+    function stopTimerAction() {
+      if (!S.student || !S.activity) return;
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success) {
+            S.timerStopped = true;
+            stopTimer();
+            const b = document.getElementById('timerBox');
+            if (b) { b.textContent = '⏱ Stopped'; b.classList.remove('urgent'); }
+            toast('Timer stopped — take your time to upload your solution.');
+            renderActivity();
+          } else toast((res && res.message) || 'Could not stop the timer.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .stopTimer(S.student.id, S.activity.slug);
+    }
+
+    // ---- Forgot password ----
+    function renderForgot() {
+      document.getElementById('app').innerHTML = `
+        <div class="auth-wrap"><div class="auth-card">
+          <div class="auth-logo">🔑</div>
+          <h1>Forgot password</h1>
+          <p class="muted">Enter your student ID or the email on your account. We'll email you a reset link.</p>
+          <form onsubmit="event.preventDefault(); doForgot();">
+            <label>Student ID or email</label>
+            <input id="forgotQ" placeholder="01-2526-123456 or you@school.edu" autocomplete="off">
+            <button class="btn primary block" type="submit" style="margin-top:12px">Send reset link</button>
+          </form>
+          <div id="forgotResult" class="msg"></div>
+          <div><button class="linklike" onclick="setView('login')">← Back to login</button></div>
+        </div></div>`;
+      typeset();
+    }
+    function doForgot() {
+      const q = (document.getElementById('forgotQ') || {}).value || '';
+      if (!q.trim()) return toast('Enter your student ID or email.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          const r = document.getElementById('forgotResult');
+          if (res && res.success) {
+            r.innerHTML = '<p class="msg">' + esc(res.message || '') + '</p>' +
+              (res.devLink ? '<p class="msg">Dev mode (no email provider configured): <a href="' + esc(res.devLink) + '">open the reset link</a></p>' : '');
+          } else {
+            r.innerHTML = '<p class="msg">' + esc((res && res.message) || 'Unable to send the reset link.') + '</p>';
+          }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .forgotPassword(q);
+    }
+
+    // ---- Reset password (from emailed link) ----
+    function renderResetPass() {
+      document.getElementById('app').innerHTML = `
+        <div class="auth-wrap"><div class="auth-card">
+          <div class="auth-logo">🔐</div>
+          <h1>Reset password</h1>
+          <p class="muted">Set a new password for student ID: <b>${esc(S.resetId)}</b></p>
+          <form onsubmit="event.preventDefault(); doResetPass();">
+            <label>New password <span class="muted">(min 6)</span></label>
+            <input id="rpwd" type="password" autocomplete="new-password">
+            <label>Confirm password</label>
+            <input id="rpwd2" type="password" autocomplete="new-password">
+            <button class="btn primary block" type="submit" style="margin-top:12px">Set new password</button>
+          </form>
+          <div id="resetResult" class="msg"></div>
+          <div><button class="linklike" onclick="setView('login')">← Back to login</button></div>
+        </div></div>`;
+      typeset();
+    }
+    function doResetPass() {
+      const p1 = (document.getElementById('rpwd') || {}).value || '';
+      const p2 = (document.getElementById('rpwd2') || {}).value || '';
+      if (p1.length < 6) return toast('Password must be at least 6 characters.');
+      if (p1 !== p2) return toast('Passwords do not match.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success) { toast(res.message || 'Password updated.'); S.resetToken = ''; S.resetId = ''; setView('login'); }
+          else { const r = document.getElementById('resetResult'); if (r) r.innerHTML = '<p class="msg">' + esc((res && res.message) || 'Reset failed.') + '</p>'; }
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .resetPassword(S.resetToken, S.resetId, p1);
+    }
+
+    // ---- Profile ----
+    function renderProfile() {
+      const st = S.student;
+      if (!st) return setView('login');
+      const avatar = st.avatarUrl
+        ? '<img class="pf-avatar" src="' + esc(st.avatarUrl) + '" alt="">'
+        : '<div class="pf-avatar pf-ph">' + initials(st) + '</div>';
+      document.getElementById('app').innerHTML = shell(`
+        <div class="profile-wrap">
+          <div class="profile-card">
+            <div class="pf-head"><span class="pf-logo">👤</span><h2>My Profile</h2></div>
+            <div class="pf-avatar-row">${avatar}<div><b>${esc(st.firstName)} ${esc(st.lastName)}</b><div class="muted">${esc(st.id)}</div></div></div>
+
+            <h3>Profile picture</h3>
+            <div class="b-row">
+              <input type="file" id="avatarFile" accept="image/*" onchange="onAvatarSelected(this)">
+              <button class="btn primary sm" onclick="uploadAvatar()">Upload picture</button>
+            </div>
+
+            <h3>Edit details</h3>
+            <label class="field"><span>First name</span><input id="pfFirst" value="${esc(st.firstName)}"></label>
+            <label class="field"><span>Last name</span><input id="pfLast" value="${esc(st.lastName)}"></label>
+            <label class="field"><span>Email</span><input id="pfEmail" value="${esc(st.email || '')}" placeholder="optional"></label>
+            <label class="field"><span>Current password <span class="muted">(required to save)</span></span><input id="pfPwd" type="password" autocomplete="current-password"></label>
+            <button class="btn primary sm" onclick="saveProfile()">Save details</button>
+
+            <h3>Change password</h3>
+            <label class="field"><span>Current password</span><input id="cpCur" type="password" autocomplete="current-password"></label>
+            <label class="field"><span>New password <span class="muted">(min 6)</span></span><input id="cpNew" type="password" autocomplete="new-password"></label>
+            <button class="btn primary sm" onclick="changePassword()">Change password</button>
+          </div>
+        </div>
+      `, { title: 'Profile', profile: true });
+    }
+    function saveProfile() {
+      const pwd = (document.getElementById('pfPwd') || {}).value || '';
+      if (!pwd) return toast('Enter your current password to save changes.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => {
+          setLoading(false);
+          if (res && res.success) { S.student.firstName = res.firstName; S.student.lastName = res.lastName; S.student.email = res.email || ''; toast(res.message); renderProfile(); }
+          else toast((res && res.message) || 'Could not save.');
+        })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .updateProfile(S.student.id, pwd, (document.getElementById('pfFirst') || {}).value.trim(), (document.getElementById('pfLast') || {}).value.trim(), (document.getElementById('pfEmail') || {}).value.trim());
+    }
+    function changePassword() {
+      const cur = (document.getElementById('cpCur') || {}).value || '';
+      const nw = (document.getElementById('cpNew') || {}).value || '';
+      if (!cur || nw.length < 6) return toast('Enter your current password and a new one (min 6).');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => { setLoading(false); if (res && res.success) { toast(res.message); document.getElementById('cpCur').value = ''; document.getElementById('cpNew').value = ''; } else toast((res && res.message) || 'Could not change password.'); })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .changePassword(S.student.id, cur, nw);
+    }
+    function onAvatarSelected(input) {
+      const f = input.files && input.files[0];
+      if (!f) return;
+      const rd = new FileReader();
+      rd.onload = () => { S._avatarData = { data: String(rd.result).split(',')[1] || '', name: f.name, mime: f.type || 'image/png' }; toast('Image ready — enter your password and press Upload.'); };
+      rd.readAsDataURL(f);
+    }
+    function uploadAvatar() {
+      const pwd = (document.getElementById('pfPwd') || {}).value || '';
+      if (!S._avatarData) return toast('Choose an image first.');
+      if (!pwd) return toast('Enter your current password to change your picture.');
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => { setLoading(false); if (res && res.success) { S.student.avatarUrl = res.avatarUrl; toast(res.message); renderProfile(); } else toast((res && res.message) || 'Could not upload.'); })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .uploadAvatar(S.student.id, pwd, S._avatarData.data, S._avatarData.name, S._avatarData.mime);
     }
 
     // ---------- Timer ----------
@@ -747,6 +1265,10 @@
     }
     function updateTimer() {
       const box = document.getElementById('timerBox');
+      if (S.timerStopped) {
+        if (box) { box.textContent = '⏱ Stopped — upload at your pace'; box.classList.remove('urgent'); }
+        return;
+      }
       const ms = remainingMs();
       if (ms <= 0) {
         if (box) box.textContent = '⏱ 00:00';
@@ -779,6 +1301,7 @@
             S.deadline = res.deadline || null;
             S.timeLimitMinutes = res.timeLimitMinutes || 20;
             S.timerExpired = false;
+            S.timerStopped = false;
             S.tabSwitches = 0;
             const sa = res.stepAttempts || {};
             Object.keys(sa).forEach(k => { S.stepAttempts[k] = sa[k]; S.stepStatus[k] = sa[k].status; });
@@ -833,8 +1356,9 @@
 
     // ---------- Activity workspace ----------
     function systemLatex() {
-      if (!S.problem || !S.problem.matrixA) return '';
-      const A = S.problem.matrixA, B = S.problem.vectorB;
+      const p = currentProblem();
+      if (!p || !p.matrixA) return '';
+      const A = p.matrixA, B = p.vectorB;
       const rows = A.map((row, i) => row.map(fmt).join(' & ') + ' & ' + fmt(B[i])).join(' \\\\ ');
       return `\\[\\left(\\begin{array}{cccc|c}${rows}\\end{array}\\right)\\]`;
     }
@@ -1003,10 +1527,14 @@
           <p class="muted" style="font-size:13px">🔒 The upload unlocks after you complete all steps (or the timer runs out). A solution file is required to submit.</p>
         </section>`;
 
+      const stopBtn = (allStepsDone() && !S.timerStopped && !S.timerExpired)
+        ? '<button class="btn ghost sm" onclick="stopTimerAction()">⏹ Stop timer</button>' : '';
       const actions = `
         <span id="timerBox" class="timerbox">⏱ --:--</span>
         <span id="tabSwitchBadge" class="timerbox warn">⚠ Tab switches: ${S.tabSwitches || 0}</span>
+        <button class="btn ghost sm" onclick="openActivityInfo()">ℹ Instructions</button>
         <button class="btn ghost sm" onclick="checkAll()">Check All</button>
+        ${stopBtn}
         <button class="btn ghost sm" onclick="forfeitAndExit()">⏻ Forfeit &amp; Exit</button>
         <button class="btn success sm" onclick="submitLab()">Submit</button>`;
 
@@ -1043,9 +1571,10 @@
     //   3rd failed attempt -> the built-in full reveal also kicks in.
     // ============================================================
     function eliminationOps() {
-      if (!S.problem || !S.problem.matrixA || !S.activity) return null;
-      const A = S.problem.matrixA.map(r => r.slice());
-      const B = S.problem.vectorB.slice();
+      const p = currentProblem();
+      if (!p || !p.matrixA || !S.activity) return null;
+      const A = p.matrixA.map(r => r.slice());
+      const B = p.vectorB.slice();
       const slug = S.activity.slug;
       const ops = {};
       if (slug === 'gaussian') {
@@ -1128,7 +1657,7 @@
             h += '<div class="fb-reveal">' + esc(stepOps[0].label) + '<br>x<sub>i</sub> = (b<sub>i</sub> − Σ a<sub>ij</sub>x<sub>j</sub>) / a<sub>ii</sub></div>';
           }
           if (used >= 2 && xs) {
-            h += '<div class="fb-answer">x = (' + xs.map(v => fmt(v)).join(', ') + ')</div>';
+            h += '<div class="fb-answer">x = (' + xs.map(v => fmtA(v)).join(', ') + ')</div>';
           }
           if (used === 0) h += '<div class="fb-note">' + (s.prompt || 'Solve the system.') + '</div>';
           h += '</div>';
@@ -1234,8 +1763,15 @@
 
     document.addEventListener('input', (e) => {
       const el = e.target.closest('input[data-key], select[data-key]');
-      if (!el || S.view !== 'activity') return;
-      if (el.readOnly || el.disabled) return;
+      if (!el || el.readOnly || el.disabled) return;
+      if (S.view === 'practice') {
+        const stepKey = Number(S.currentStep);
+        S.practiceAnswers[stepKey] = S.practiceAnswers[stepKey] || {};
+        S.practiceAnswers[stepKey][el.getAttribute('data-key')] = el.value;
+        el.classList.remove('ok', 'bad');
+        return;
+      }
+      if (S.view !== 'activity') return;
       const stepKey = Number(S.currentStep);
       S.answers[stepKey] = S.answers[stepKey] || {};
       S.answers[stepKey][el.getAttribute('data-key')] = el.value;
@@ -1248,8 +1784,9 @@
       const file = input.files && input.files[0];
       if (!file) { S.pendingFile = null; updateUploadUI(); return; }
       const ext = (file.name.split('.').pop() || '').toLowerCase();
-      if (!['pdf','png','jpg','jpeg','gif','webp'].includes(ext)) {
-        toast('Only PDF or image files are allowed.');
+      const ALLOWED = ['pdf', 'png', 'jpg', 'jpeg', 'gif', 'webp', 'bmp', 'tif', 'tiff', 'heic', 'heif', 'svg', 'avif', 'ico', 'img'];
+      if (!ALLOWED.includes(ext)) {
+        toast('That file type is not allowed (PDF or an image: ' + ALLOWED.join(', ') + ').');
         input.value = '';
         return;
       }
@@ -1394,7 +1931,7 @@
             rows += `<div class="review-grid">
               <span class="h">${esc(k)}</span>
               <span>Your answer: <b class="${c.isCorrect ? 'r-correct' : 'r-wrong'}">${esc(c.student) || '—'}</b></span>
-              <span>Correct: <b class="r-correct">${esc(c.correct)}</b></span>
+              <span>Correct: <b class="r-correct">${esc(fmtA(c.correct))}</b></span>
               <span>${mark}</span>
             </div>`;
           });
@@ -1544,18 +2081,27 @@
         ${adminSubmissionsTable(data.scores)}
         <h3 style="margin:16px 0 8px">Attempt Log (${(data.attempts || []).length})</h3>
         ${adminAttemptsTable(data.attempts)}
+        <h3 style="margin:16px 0 8px">Student Reviews (${(data.reviews || []).length})</h3>
+        ${adminReviewsTable(data.reviews || [])}
         ${data.activities && data.activities.length ? progressOverview(data) : ''}
       `;
+    }
+
+    // Name lookup for the monitoring tables (accounts rows: [id, first, last, ...]).
+    function nameOf(sid) {
+      const d = S._adminData || {};
+      const a = (d.accounts || []).find(x => String(x[0]) === String(sid));
+      return a ? (String(a[2]) + ', ' + String(a[1])).trim() : String(sid);
     }
 
     function progressOverview(data) {
       const acts = data.activities.filter(a => a.status === 'active');
       const prog = data.progress || [];
-      let h = '<h3 style="margin:16px 0 8px">Activity Progress</h3><div class="tablewrap"><table class="datatable"><thead><tr><th>Student</th>' +
+      let h = '<h3 style="margin:16px 0 8px">Activity Progress</h3><div class="tablewrap"><table class="datatable"><thead><tr><th>Student (ID)</th>' +
         acts.map(a => '<th>' + esc(a.title) + '</th>').join('') + '</tr></thead><tbody>';
       const students = [...new Set(prog.map(p => p[0]))];
       students.forEach(sid => {
-        h += '<tr><td>' + esc(sid) + '</td>';
+        h += '<tr><td>' + esc(nameOf(sid)) + ' <span class="muted">(' + esc(sid) + ')</span></td>';
         acts.forEach(a => {
           const p = prog.find(x => x[0] === sid && x[1] === a.slug);
           const v = p ? (p[2] === 'Finished' ? '✅ ' + (p[3] != null ? p[3] + '%' : '') : p[2]) : '—';
@@ -1594,7 +2140,7 @@
     // submitted_answers, tab_switches].
     function adminAttemptsTable(rows) {
       if (!rows || !rows.length) return '<p class="muted">No attempts yet.</p>';
-      let h = '<div class="tablewrap"><table class="datatable"><thead><tr><th>Student</th><th>Activity</th><th>Status</th><th>Score</th><th>Tab Switches</th><th>File</th><th>Started</th><th>Finished</th></tr></thead><tbody>';
+      let h = '<div class="tablewrap"><table class="datatable"><thead><tr><th>Student (ID)</th><th>Activity</th><th>Status</th><th>Score</th><th>Tab Switches</th><th>File</th><th>Started</th><th>Finished</th></tr></thead><tbody>';
       rows.slice(0, 200).forEach(r => {
         const url = String(r[9] || '');
         const tabs = Number(r[12]) || 0;
@@ -1603,13 +2149,34 @@
         const fileCell = (url && url !== 'No File Uploaded')
           ? '<a href="' + esc(url) + '" target="_blank" rel="noopener">📎</a>'
           : '<span class="muted">—</span>';
-        h += '<tr><td>' + esc(r[0]) + '</td><td>' + esc(r[1]) + '</td><td>' + statusMark + '</td>'
+        h += '<tr><td>' + esc(nameOf(r[0])) + ' <span class="muted">(' + esc(r[0]) + ')</span></td><td>' + esc(r[1]) + '</td><td>' + statusMark + '</td>'
           + '<td>' + (r[8] != null ? esc(r[8]) + '%' : '—') + '</td>'
           + '<td>' + (tabs ? '⚠ ' + tabs : '0') + '</td><td>' + fileCell + '</td>'
           + '<td>' + esc(String(r[6] || '').slice(0, 19)) + '</td>'
           + '<td>' + esc(String(r[7] || '').slice(0, 19)) + '</td></tr>';
       });
       return h + '</tbody></table></div>';
+    }
+
+    // Reviews moderation (rows: [id, student_id, name, rating, comment, created_at]).
+    function adminReviewsTable(rows) {
+      if (!rows || !rows.length) return '<p class="muted">No reviews yet.</p>';
+      let h = '<div class="tablewrap"><table class="datatable"><thead><tr><th>#</th><th>Student (ID)</th><th>Rating</th><th>Comment</th><th>Date</th><th></th></tr></thead><tbody>';
+      rows.forEach(r => {
+        h += '<tr><td>' + r[0] + '</td><td>' + esc(nameOf(r[1])) + ' <span class="muted">(' + esc(r[1]) + ')</span></td>' +
+          '<td>' + '★'.repeat(Math.max(1, Math.min(5, Number(r[3]) || 5))) + '</td>' +
+          '<td>' + esc(r[4]) + '</td><td>' + esc(String(r[5] || '').slice(0, 19)) + '</td>' +
+          '<td><button class="btn danger sm" onclick="adminDeleteReview(' + r[0] + ')">Delete</button></td></tr>';
+      });
+      return h + '</tbody></table></div>';
+    }
+    function adminDeleteReview(id) {
+      if (!confirm('Delete this review?')) return;
+      setLoading(true);
+      google.script.run
+        .withSuccessHandler(res => { setLoading(false); if (res && res.success) { toast('Review deleted.'); refreshAdmin(); } else toast((res && res.message) || 'Could not delete.'); })
+        .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
+        .adminDeleteReview(S._adminUser, S._adminPass, id);
     }
 
     // ---- CSV export (admin) ----
@@ -1640,7 +2207,7 @@
     }
 
     // ---- Activities panel ----
-    function setActTab(t) { S._actTab = t; renderAdmin(); }
+    function setActTab(t) { S._actTab = t; renderAdmin(); if (t === 'builder') { const u = document.getElementById('actUsage'); if (u && !u.value.trim()) u.value = DEFAULT_USAGE_TEXT; } }
 
     function adminActivitiesPanel() {
       const acts = (S._adminData.activities || []).slice().sort((a, b) => a.sort_order - b.sort_order);
@@ -1657,10 +2224,11 @@
       let listHTML = '<h3 style="margin:6px 0 8px">Activity Catalog (' + acts.length + ')</h3>';
       if (!acts.length) listHTML += '<p class="muted">No activities yet. Open the Builder to create one.</p>';
       else {
-        listHTML += '<div class="tablewrap"><table class="datatable"><thead><tr><th>Order</th><th>Activity</th><th>Kind</th><th>Steps</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
+        listHTML += '<div class="tablewrap"><table class="datatable"><thead><tr><th>Order</th><th>Activity</th><th>Topic</th><th>Kind</th><th>Steps</th><th>Status</th><th>Actions</th></tr></thead><tbody>';
         acts.forEach(a => {
           const nSteps = (a.definition && a.definition.steps) ? a.definition.steps.length : 0;
           listHTML += '<tr><td>' + a.sort_order + '</td><td><b>' + esc(a.icon) + ' ' + esc(a.title) + '</b><br><span class="muted" style="font-size:12px">' + esc(a.slug) + '</span></td>' +
+            '<td>' + esc(a.topic || '—') + '</td>' +
             '<td>' + (a.kind === 'quiz' ? 'Quiz' : 'Linear System') + '</td><td>' + nSteps + '</td>' +
             '<td>' + (a.status === 'active' ? '✅ active' : '⛔ archived') + '</td>' +
             '<td><button class="btn ghost sm" onclick="adminPreviewActivity(\'' + a.slug + '\')">👁 Preview</button> ' +
@@ -1714,6 +2282,7 @@ Return the JSON now.`;
 
             <h4 style="margin-top:16px">Step 2 — Details</h4>
             <div class="b-row"><div class="b-field" style="flex:1"><span>Title</span><input id="actTitle" placeholder="e.g. Matrix Basics Quiz"></div></div>
+            <div class="b-row"><div class="b-field" style="flex:1"><span>Topic <span class="muted">(grouping shown to students)</span></span><input id="actTopic" value="System of Linear Equations" placeholder="e.g. System of Linear Equations"></div></div>
             <div class="b-row"><div class="b-field" style="flex:1"><span>Slug (url key, lowercase)</span><input id="actSlug" placeholder="e.g. matrix-basics"></div></div>
             <div class="b-row"><div class="b-field" style="flex:1"><span>Description</span><input id="actDesc" placeholder="Short description shown on cards"></div></div>
             <div class="b-row">
@@ -1728,6 +2297,7 @@ Return the JSON now.`;
             <div class="b-field">
               <textarea id="actDef" spellcheck="false"></textarea>
             </div>
+            <div class="b-field"><span>Usage instructions <span class="muted">(shown in the “i” info modal on the module)</span></span><textarea id="actUsage" rows="6" spellcheck="false"></textarea></div>
             <div class="b-row">
               <button class="btn ghost sm" onclick="validateActivityJSON()">✓ Validate JSON</button>
               <button class="btn primary sm" onclick="adminAddActivity()">Save Activity</button>
@@ -1833,7 +2403,7 @@ Return the JSON now.`;
           else toast(res.message || 'Could not save activity.');
         })
         .withFailureHandler(err => { setLoading(false); toast('Server error: ' + err.message); })
-        .adminAddActivity(S._adminUser, S._adminPass, slug, title, document.getElementById('actDesc').value.trim(), document.getElementById('actIcon').value || '▸', document.getElementById('actColor').value, document.getElementById('actKind').value, def);
+        .adminAddActivity(S._adminUser, S._adminPass, slug, title, document.getElementById('actDesc').value.trim(), document.getElementById('actIcon').value || '▸', document.getElementById('actColor').value, document.getElementById('actKind').value, def, (document.getElementById('actTopic') || {}).value || 'System of Linear Equations', (document.getElementById('actUsage') || {}).value || '');
     }
     function adminArchive(slug, restore) {
       if (!confirm((restore ? 'Restore' : 'Archive') + ' activity "' + slug + '"?')) return;
@@ -1929,6 +2499,8 @@ Return the JSON now.`;
             document.getElementById('actIcon').value = a.icon || '▸';
             document.getElementById('actColor').value = a.color || '#4f46e5';
             document.getElementById('actKind').value = 'linear-system';
+            if (document.getElementById('actTopic')) document.getElementById('actTopic').value = a.topic || 'System of Linear Equations';
+            if (document.getElementById('actUsage')) document.getElementById('actUsage').value = a.usage_instructions || DEFAULT_USAGE_TEXT;
             const slugEl = document.getElementById('actSlug');
             slugEl.value = '';
             slugEl.placeholder = a.slug + '-copy';
@@ -2089,6 +2661,15 @@ Return the JSON now.`;
     // ---------- Boot ----------
     window.addEventListener('load', () => {
       setLoading(true);
+      // Password-reset links arrive as /?reset=TOKEN&id=ID.
+      const params = new URLSearchParams(location.search);
+      const rt = params.get('reset');
+      const rid = params.get('id');
+      if (rt && rid) {
+        S.resetToken = rt; S.resetId = rid;
+        setLoading(false); setView('resetpass');
+        return;
+      }
       google.script.run
         .withSuccessHandler(emailRes => {
           setLoading(false);

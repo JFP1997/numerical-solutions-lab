@@ -14,6 +14,7 @@ import { getSteps, matrixRowEquivalent, generateRandomProblem } from '../lib/sol
 import authHandler from '../api/auth.js';
 import adminHandler from '../api/admin.js';
 import modulesHandler from '../api/modules.js';
+import activitiesHandler from '../api/activities.js';
 
 function call(handler, body) {
   return new Promise((resolve, reject) => {
@@ -68,7 +69,7 @@ async function main() {
   await supabase.from('activities').delete().eq('slug', 'audit-quiz');
 
   console.log('\n== 1. REGISTER (self-service, pending) ==');
-  let r = await call(authHandler, { action: 'register', id: SID, firstName: 'Audit', lastName: 'Student', password: TEST_PWD, email: '' });
+  let r = await call(authHandler, { action: 'register', id: SID, firstName: 'Audit', lastName: 'Student', password: TEST_PWD, email: 'audit@example.com' });
   ok(r.data.success && r.data.pending === true, 'register creates a pending account', r.data);
 
   console.log('\n== 2. ADMIN LOGIN + APPROVE ==');
@@ -162,7 +163,7 @@ async function main() {
   r = await call(adminHandler, { action: 'data', ...ADMIN });
   const d = r.data.data || {};
   ok(r.data.success && d.accounts && d.attempts && d.scores, 'portal payload complete');
-  ok(Array.isArray(d.accounts[0]) && d.accounts[0].length === 11, 'accounts rows expose 11 fields (incl. plain password)', d.accounts && d.accounts[0] && d.accounts[0].length);
+  ok(Array.isArray(d.accounts[0]) && d.accounts[0].length === 12, 'accounts rows expose 12 fields (plain password + avatar)', d.accounts && d.accounts[0] && d.accounts[0].length);
   ok(Array.isArray(d.scores[0]) && d.scores[0].length === 8, 'scores rows expose 8 fields (incl. tab switches)', d.scores && d.scores[0] && d.scores[0].length);
   ok(Array.isArray(d.attempts[0]) && d.attempts[0].length === 13, 'attempts rows expose 13 fields (incl. tab switches)', d.attempts && d.attempts[0] && d.attempts[0].length);
 
@@ -184,13 +185,83 @@ async function main() {
   ok(Math.abs(Number(setup.eq_r0_x1) - (-itP.matrixA[0][1])) < 1e-9, 'setup coefficients are NEGATED (transposed to the other side)');
   ok(Math.abs(Number(setup.eq_r0_C) - itP.vectorB[0]) < 1e-9, 'setup constant is b_i');
 
+  console.log('\n== 13. FORGOT + RESET PASSWORD (custom email flow) ==');
+  r = await call(authHandler, { action: 'forgot', q: SID });
+  ok(r.data.success === true, 'forgot password issues a token', r.data);
+  const { data: pr } = await supabase.from('password_resets').select('*').eq('account_id', SID).order('id', { ascending: false }).limit(1).maybeSingle();
+  ok(!!pr && !pr.used, 'reset token stored (unused)', !!pr);
+  if (pr) {
+    r = await call(authHandler, { action: 'resetpassword', token: pr.token, id: SID, password: 'reset789' });
+    ok(r.data.success, 'reset password with token', r.data);
+    r = await call(authHandler, { action: 'login', id: SID, password: 'reset789' });
+    ok(r.data.success, 'student logs in with the reset password', r.data && r.data.message);
+  }
+
+  console.log('\n== 14. PROFILE + AVATAR + CHANGE PASSWORD ==');
+  r = await call(authHandler, { action: 'updateprofile', id: SID, password: 'reset789', firstName: 'Audit2', lastName: 'Renamed', email: 'audit@example.com' });
+  ok(r.data.success && r.data.firstName === 'Audit2', 'update profile (name/email)', r.data);
+  r = await call(authHandler, { action: 'uploadavatar', id: SID, password: 'reset789', fileData: PNG, oldName: 'me.png', mimeType: 'image/png' });
+  ok(r.data.success && /^https?:\/\//.test(r.data.avatarUrl || ''), 'avatar uploaded + URL set', r.data.avatarUrl);
+  r = await call(authHandler, { action: 'changepassword', id: SID, currentPassword: 'reset789', newPassword: 'final321' });
+  ok(r.data.success, 'change password from profile', r.data);
+  r = await call(authHandler, { action: 'login', id: SID, password: 'final321' });
+  ok(r.data.success, 'student logs in with the changed password', r.data && r.data.message);
+
+  console.log('\n== 15. STOP TIMER (after last step) ==');
+  r = await call(adminHandler, { action: 'resetmodule', ...ADMIN, id: SID, method: 'jacobi' });
+  await call(modulesHandler, { action: 'start', id: SID, method: 'jacobi' });
+  r = await call(modulesHandler, { action: 'stoptimer', id: SID, method: 'jacobi' });
+  ok(r.data.success, 'stop timer on an open attempt', r.data);
+  const { data: attStopped } = await supabase.from('attempts').select('timer_stopped_at').eq('student_id', SID).eq('method', 'jacobi').order('id', { ascending: false }).limit(1).maybeSingle();
+  ok(!!attStopped && !!attStopped.timer_stopped_at, 'timer_stopped_at persisted', attStopped && attStopped.timer_stopped_at);
+  await call(modulesHandler, { action: 'giveup', id: SID, method: 'jacobi', answers: {} });
+
+  console.log('\n== 16. PRACTICE MODE (stored separately, NOT graded) ==');
+  const { count: scoresBefore } = await supabase.from('scores').select('id', { count: 'exact', head: true }).eq('student_id', SID).eq('method', 'CRAMERS');
+  r = await call(modulesHandler, { action: 'practice-start', id: SID, method: 'cramers' });
+  ok(r.data.success && r.data.status === 'practice' && !!r.data.matrixA, 'practice-start returns a fresh problem', !!r.data.matrixA);
+  const pp = { matrixA: r.data.matrixA, vectorB: r.data.vectorB, targetN: r.data.targetN };
+  const pSteps = getSteps('cramers', pp);
+  const pAns = {};
+  let pOk = true;
+  for (let s = 1; s <= 5; s++) {
+    pAns[s] = Object.fromEntries(Object.entries(pSteps[s] || {}).map(([k, v]) => [k, String(v)]));
+    const pv = await call(modulesHandler, { action: 'practice-validate', id: SID, method: 'cramers', stepNum: s, answers: pAns, matrixA: pp.matrixA, vectorB: pp.vectorB, targetN: pp.targetN });
+    if (!pv.data.isCorrect || !pv.data.correctValues) pOk = false;
+  }
+  ok(pOk, 'practice-validate works and returns correct values (guess feature)');
+  r = await call(modulesHandler, { action: 'practice-finish', id: SID, method: 'cramers', answers: pAns, matrixA: pp.matrixA, vectorB: pp.vectorB, targetN: pp.targetN });
+  ok(r.data.success && r.data.score === 100, 'practice-finish scores 100%', r.data);
+  const { data: prac } = await supabase.from('practice_attempts').select('*').eq('student_id', SID).eq('activity', 'cramers').maybeSingle();
+  ok(!!prac && prac.score === 100, 'practice_attempts row created', !!prac);
+  const { count: scoresAfter } = await supabase.from('scores').select('id', { count: 'exact', head: true }).eq('student_id', SID).eq('method', 'CRAMERS');
+  ok(scoresBefore === scoresAfter, 'practice does NOT add to real scores (' + scoresBefore + ' vs ' + scoresAfter + ')');
+
+  console.log('\n== 17. REVIEWS + MODERATION ==');
+  r = await call(authHandler, { action: 'submitreview', id: SID, rating: 5, comment: 'Great app for practice!' });
+  ok(r.data.success, 'submit a review', r.data);
+  r = await call(authHandler, { action: 'listreviews' });
+  ok(r.data.success && (r.data.reviews || []).some((x) => x.name === 'Audit2 Renamed'), 'review listed with student name');
+  const { data: rev } = await supabase.from('reviews').select('id').eq('student_id', SID).order('id', { ascending: false }).limit(1).maybeSingle();
+  if (rev) {
+    r = await call(adminHandler, { action: 'deletereview', ...ADMIN, id: rev.id });
+    ok(r.data.success, 'admin deletes a review', r.data);
+  }
+
+  console.log('\n== 18. ACTIVITY TOPIC + USAGE INSTRUCTIONS ==');
+  r = await call(activitiesHandler, { action: 'list', id: SID });
+  ok(r.data.success && (r.data.activities || []).every((a) => a.topic), 'activities expose a topic', (r.data.activities || [])[0] && (r.data.activities || [])[0].topic);
+  ok((r.data.activities || []).every((a) => typeof a.usage_instructions === 'string'), 'activities expose usage instructions');
+
   console.log('\n== CLEANUP ==');
   await supabase.from('accounts').delete().eq('id', SID);
   await supabase.from('accounts').delete().eq('id', 'AUDIT-ADMIN-1');
   await supabase.from('activities').delete().eq('slug', 'audit-quiz');
-  // Storage objects are not cascade-deleted — remove them explicitly.
+  // Storage objects are not cascade-deleted — remove them explicitly (incl. avatar).
   const { data: objs } = await supabase.storage.from('lab-files').list(SID);
   for (const o of (objs || [])) await supabase.storage.from('lab-files').remove([SID + '/' + o.name]);
+  const { data: avs } = await supabase.storage.from('lab-files').list('avatars');
+  for (const o of (avs || [])) { if (String(o.name).startsWith(SID + '_')) await supabase.storage.from('lab-files').remove(['avatars/' + o.name]); }
   console.log('  cleaned up audit student + admin + activity + storage');
 
   console.log('\n===== RESULT: ' + pass + ' passed, ' + fail + ' failed =====');
