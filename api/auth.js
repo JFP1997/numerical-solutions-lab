@@ -1,7 +1,8 @@
 // /api/auth — session, register, login, forgot/reset password, profile
 import crypto from 'node:crypto';
 import { supabase, authClient, json, envReady, makeSalt, hashPassword, verifyPassword, REQUIRE_APPROVAL, MIN_PASSWORD_LEN } from '../lib/db.js';
-import { appBaseUrl } from '../lib/email.js';
+import { appBaseUrl, sendEmail, resetEmailHtml } from '../lib/email.js';
+import { driveConfigured, uploadToDrive } from '../lib/drive.js';
 
 export default async function handler(req, res) {
   if (req.method === 'OPTIONS') return res.status(204).end();
@@ -18,7 +19,7 @@ export default async function handler(req, res) {
     return json(res, 200, { email });
   }
 
-  // FORGOT PASSWORD — send the reset email through Supabase Auth (their mailer).
+  // FORGOT PASSWORD — issue a reset token and email a custom reset link via Brevo SMTP.
   if (action === 'forgot') {
     const q = String(body.q || '').trim();
     if (!q) return json(res, 200, { success: false, message: 'Enter your student ID or email.' });
@@ -28,35 +29,18 @@ export default async function handler(req, res) {
     if (!acc || !acc.email) {
       return json(res, 200, { success: false, message: 'If that account exists and has an email on file, a reset link has been sent.' });
     }
-    // Make sure the account exists in Supabase Auth so its mailer can send the reset email.
-    // If it already exists, createUser returns an "already registered" error — that is fine.
-    const seeded = await supabase.auth.admin.createUser({
-      email: acc.email,
-      password: crypto.randomBytes(18).toString('hex'),
-      email_confirm: true,
-      user_metadata: { account_id: acc.id },
-    });
-    if (seeded.error && !/already registered/i.test(seeded.error.message || '')) {
-      console.log('[auth] forgot: auth-user sync warning for ' + acc.id + ' -> ' + seeded.error.message);
-    }
-    const redirectTo = appBaseUrl() + '/?supabase_reset=1';
-    const mail = await authClient().auth.resetPasswordForEmail(acc.email, { redirectTo });
-    // Dev / offline fallback: if the mailer refused (e.g. unreachable or disposable email),
-    // also generate the recovery link so a dev link can be shown.
-    let devLink;
-    if (mail.error) {
-      const gl = await supabase.auth.admin.generateLink({ type: 'recovery', email: acc.email, options: { redirectTo } });
-      const link = gl.data && gl.data.properties && gl.data.properties.action_link;
-      const hash = link ? new URL(link).searchParams.get('token') || '' : '';
-      if (hash) devLink = appBaseUrl() + '/?supabase_reset=1&token=' + encodeURIComponent(hash);
-    }
-    console.log('[auth] supabase forgot-password for ' + acc.id + (mail.error ? ' (mailer: ' + (mail.error.message || mail.error.status) + ')' : ' (email sent)'));
+    const token = crypto.randomBytes(32).toString('hex');
+    const expiresAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
+    await supabase.from('password_resets').insert({ account_id: acc.id, token, expires_at: expiresAt });
+    const resetUrl = appBaseUrl() + '/?reset=' + token + '&id=' + encodeURIComponent(acc.id);
+    const emailRes = await sendEmail(acc.email, 'Reset your password — Numerical Solutions Lab', resetEmailHtml(`${acc.first_name} ${acc.last_name}`.trim() || acc.id, resetUrl));
+    console.log('[auth] forgot-password for ' + acc.id + (emailRes.ok ? ' (email sent via Brevo)' : ' (' + emailRes.reason + ')'));
     return json(res, 200, {
       success: true,
-      devLink, // shown only when the mailer couldn't send
-      message: mail.error
-        ? 'The reset email could not be sent to that address, but a reset link is shown below for this deployment.'
-        : 'A password-reset link has been emailed to your account.',
+      devLink: emailRes.ok ? undefined : resetUrl, // shown only when the email couldn't be sent
+      message: emailRes.ok
+        ? 'A password-reset link has been emailed to your account.'
+        : 'Reset link generated, but the email could not be sent. The link is shown below for this deployment.',
     });
   }
 
@@ -177,6 +161,14 @@ export default async function handler(req, res) {
     const ext = String(body.oldName || 'png').split('.').pop().toLowerCase().replace(/[^a-z0-9]/g, '') || 'png';
     try {
       const buf = Buffer.from(body.fileData, 'base64');
+      // Prefer Google Drive for avatars when a service account is configured.
+      if (driveConfigured()) {
+        const d = await uploadToDrive('avatar_' + id + '_' + Date.now() + '.' + ext, body.mimeType || 'image/png', body.fileData);
+        if (d.ok) {
+          await supabase.from('accounts').update({ avatar_url: d.url, updated_at: new Date().toISOString() }).eq('id', id);
+          return json(res, 200, { success: true, avatarUrl: d.url, message: 'Profile picture updated.' });
+        }
+      }
       const path = 'avatars/' + id + '_' + Date.now() + '.' + ext;
       const { error: upErr } = await supabase.storage.from('lab-files').upload(path, buf, { contentType: body.mimeType || 'image/png', upsert: true });
       if (upErr) return json(res, 200, { success: false, message: 'Upload failed: ' + upErr.message });
@@ -268,11 +260,17 @@ export default async function handler(req, res) {
       completedDbModules,
       latestScores,
       inProgressModules,
-      activities: (activities || []).map((a) => ({
-        slug: a.slug, title: a.title, description: a.description,
-        icon: a.icon, color: a.color, kind: a.kind, sort_order: a.sort_order,
-        topic: a.topic || 'System of Linear Equations', usage_instructions: a.usage_instructions || '',
-      })),
+      activities: (activities || []).map((a) => {
+        const def = a.definition || {};
+        const stepCount = (def.steps && def.steps.length) || 0;
+        const timeLimitMinutes = (def.config && def.config.timeLimitMinutes) || 20;
+        return {
+          slug: a.slug, title: a.title, description: a.description,
+          icon: a.icon, color: a.color, kind: a.kind, sort_order: a.sort_order,
+          topic: a.topic || 'System of Linear Equations', usage_instructions: a.usage_instructions || '',
+          stepCount, timeLimitMinutes,
+        };
+      }),
       progress,
     });
   }

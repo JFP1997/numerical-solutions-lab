@@ -101,8 +101,12 @@ async function main() {
   }
 
   console.log('\n== 5. FORFEIT via giveup records the partial score ==');
+  // Admin reset must also remove the submission from the monitoring portal (scores).
+  const { count: jacScoresBefore } = await supabase.from('scores').select('id', { count: 'exact', head: true }).eq('student_id', SID).ilike('method', 'jacobi');
   r = await call(adminHandler, { action: 'resetmodule', ...ADMIN, id: SID, method: 'jacobi' });
   ok(r.data.success, 'admin reset jacobi for retake', r.data);
+  const { count: jacScoresAfter } = await supabase.from('scores').select('id', { count: 'exact', head: true }).eq('student_id', SID).ilike('method', 'jacobi');
+  ok(jacScoresAfter === 0 && jacScoresBefore > 0, 'reset removes the submission from scores (' + jacScoresBefore + ' -> ' + jacScoresAfter + ')');
   r = await call(modulesHandler, { action: 'start', id: SID, method: 'jacobi' });
   ok(r.data.status === 'in-progress', 'start jacobi (fresh after reset)');
   const probJ = { matrixA: r.data.matrixA, vectorB: r.data.vectorB, targetN: r.data.targetN };
@@ -181,20 +185,21 @@ async function main() {
   const strictlyDominant = (m) => m.every((row, i) => Math.abs(row[i]) > row.reduce((s, v, j) => s + (j === i ? 0 : Math.abs(v)), 0));
   ok(strictlyDominant(itP.matrixA), 'iterative matrix is strictly diagonally dominant');
   ok(!strictlyDominant(exP.matrixA), 'exact matrix is NOT forced to be diagonally dominant');
+  // Expert-audit improvement: exact solutions must stay hand-computable (|x_i| <= 25).
+  const exSol = getSteps('gaussian', exP)[4];
+  ok(['x1', 'x2', 'x3', 'x4'].every((k) => Math.abs(exSol[k]) <= 25), 'exact solution is reasonably sized (<= 25)', exSol);
   const setup = getSteps('jacobi', itP)[1];
   ok(Math.abs(Number(setup.eq_r0_x1) - (-itP.matrixA[0][1])) < 1e-9, 'setup coefficients are NEGATED (transposed to the other side)');
   ok(Math.abs(Number(setup.eq_r0_C) - itP.vectorB[0]) < 1e-9, 'setup constant is b_i');
 
-  console.log('\n== 13. FORGOT + RESET PASSWORD (Supabase email flow) ==');
+  console.log('\n== 13. FORGOT + RESET PASSWORD (Brevo email flow) ==');
   r = await call(authHandler, { action: 'forgot', q: SID });
-  ok(r.data.success === true, 'forgot issues a Supabase recovery link', r.data);
-  ok(!!r.data.devLink, 'forgot returns a recovery link (dev fallback)', !!r.data.devLink);
-  let th = '';
-  try { th = new URL(r.data.devLink).searchParams.get('token') || ''; } catch (e) {}
-  ok(!!th, 'recovery link carries a token', !!th);
-  if (th) {
-    r = await call(authHandler, { action: 'resetpassword', tokenHash: th, password: 'reset789' });
-    ok(r.data.success, 'reset password via Supabase recovery token', r.data);
+  ok(r.data.success === true, 'forgot password issues a reset token', r.data);
+  const { data: pr } = await supabase.from('password_resets').select('*').eq('account_id', SID).order('id', { ascending: false }).limit(1).maybeSingle();
+  ok(!!pr && !pr.used, 'reset token stored (unused)', !!pr);
+  if (pr) {
+    r = await call(authHandler, { action: 'resetpassword', token: pr.token, id: SID, password: 'reset789' });
+    ok(r.data.success, 'reset password with token', r.data);
     r = await call(authHandler, { action: 'login', id: SID, password: 'reset789' });
     ok(r.data.success, 'student logs in with the reset password', r.data && r.data.message);
   }

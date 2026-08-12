@@ -319,6 +319,41 @@ are needed.
   applied as body classes; module cards got a softer border, admin tables scroll
   horizontally on small screens, and the phone layout is single-column.
 
+## 10) Round-5 improvements (2026-08-12)
+
+- **Google Drive uploads** (`lib/drive.js`): solution files and avatars are
+  uploaded to the shared Drive folder (`1I_KhvWLtWAbjXJkjl8iIWxVB-bkZCHD9`) when a
+  Google **service account** is configured (`GOOGLE_SERVICE_ACCOUNT_JSON`, plus
+  optional `GOOGLE_DRIVE_FOLDER_ID`), offloading Supabase Storage. Each file is
+  made viewable by link. Without the service account, uploads fall back to the
+  `lab-files` bucket. To move the existing files, run
+  `npm run db:drive` (`scripts/migrate-to-drive.js`, add `--delete` to remove
+  them from Supabase afterwards). Setup: Google Cloud → IAM → Service Accounts →
+  create key (JSON) → share the Drive folder with the service-account email.
+- **Formula bar reveals only after all attempts**: on Gaussian / Gauss-Jordan,
+  the exact row operations now appear only once all `N` attempts on a step are
+  used (or the step is revealed / the timer expires) — not after 1 wrong try.
+- **Answered steps stay visible**: after a step is answered correctly, the step
+  is kept open with the student's submitted answer (read-only) so they can
+  review previous steps; the next step opens beneath. Same for **practice mode**.
+- **Forfeit & Exit fixed**: leaving a locked module now actually navigates home
+  (the attempt is forfeited and the partial score recorded server-side).
+- **Module cards show ⏱ time · 📝 steps**: the student home cards now display
+  each module's time limit and step count (from the activity definition).
+- **Reset removes the submission**: `resetmodule` now also deletes the student's
+  `scores` row, so a reset activity disappears from the admin Recent Submissions
+  monitoring (new audit check: `reset removes the submission from scores`).
+- **Expert math audit**: verified all 5 solvers (determinants, integer
+  elimination, Jacobi/Gauss-Seidel with sign-changed setup, per-cell grading,
+  zero-row guard, formula-bar ops matching the engine). Improvement added: exact
+  problems are now rejected when the solution is unwieldy (max |x_i| ≤ 25), so
+  Cramer's / Gaussian / Gauss-Jordan stay pleasant to solve by hand.
+- **Password-reset email moved to Brevo SMTP** (`lib/email.js`, `nodemailer`):
+  forgot-password sends the custom reset email through `smtp-relay.brevo.com`
+  using `BREVO_SMTP_KEY` + `BREVO_SMTP_USER` (your Brevo account email = the
+  SMTP login). If Brevo isn't configured, the reset link is shown on the forgot
+  page. Add the same vars to Vercel.
+
 ## 7) Audit run (2026-08-11) — all 5 modules + both portals verified
 
 An end-to-end audit harness (`scripts/e2e-audit.js`, run with

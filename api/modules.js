@@ -9,6 +9,7 @@
 //   * finished attempts expose a full per-step review (student vs correct)
 import { supabase, json, envReady } from '../lib/db.js';
 import { generateRandomProblem, getSteps, compareStep, validateQuizStep, validateAllSteps, validateQuizSteps } from '../lib/solvers.js';
+import { driveConfigured, uploadToDrive } from '../lib/drive.js';
 
 const SOLVERS = { cramers: 1, gaussian: 1, gaussjordan: 1, jacobi: 1, seidel: 1 };
 const DEFAULT_GRADES = [100, 75, 60];
@@ -415,12 +416,20 @@ export default async function handler(req, res) {
       }
       try {
         const buf = Buffer.from(body.fileData, 'base64');
-        const path = `${id}/${slug}_${Date.now()}.${ext}`;
-        const { error: upErr } = await supabase.storage.from('lab-files').upload(path, buf, {
-          contentType: body.mimeType || 'application/octet-stream',
-          upsert: true,
-        });
-        if (!upErr) fileUrl = supabase.storage.from('lab-files').getPublicUrl(path).data.publicUrl;
+        // Prefer Google Drive when a service account is configured (avoids
+        // overloading Supabase Storage); otherwise use the lab-files bucket.
+        if (driveConfigured()) {
+          const d = await uploadToDrive(`${slug}_${Date.now()}.${ext}`, body.mimeType || 'application/octet-stream', body.fileData);
+          if (d.ok) fileUrl = d.url;
+        }
+        if (fileUrl === 'No File Uploaded' || fileUrl === 'Upload Failed') {
+          const path = `${id}/${slug}_${Date.now()}.${ext}`;
+          const { error: upErr } = await supabase.storage.from('lab-files').upload(path, buf, {
+            contentType: body.mimeType || 'application/octet-stream',
+            upsert: true,
+          });
+          if (!upErr) fileUrl = supabase.storage.from('lab-files').getPublicUrl(path).data.publicUrl;
+        }
       } catch (e) { fileUrl = 'Upload Failed'; }
     }
 

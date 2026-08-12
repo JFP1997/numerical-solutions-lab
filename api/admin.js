@@ -129,10 +129,14 @@ export default async function handler(req, res) {
   if (action === 'resetmodule') {
     const sid = String(body.id || '').trim();
     const slug = String(body.method || '').toLowerCase();
-    const { error } = await supabase.from('attempts')
+    const d1 = await supabase.from('attempts')
       .delete().eq('student_id', sid).eq('method', slug);
-    if (!error) await setActivityStatus(sid, slug, 'Pending', null);
-    return json(res, error ? 500 : 200, { success: !error, message: error ? error.message : undefined });
+    // Remove the submission from the monitoring portal + scores too.
+    const d2 = await supabase.from('scores')
+      .delete().eq('student_id', sid).ilike('method', slug);
+    const statusRes = await setActivityStatus(sid, slug, 'Pending', null);
+    const err = (d1 && d1.error) || (d2 && d2.error) || (statusRes && statusRes.error);
+    return json(res, err ? 500 : 200, { success: !err, message: err ? err.message : 'Activity reset — attempt and submission removed.' });
   }
 
   // LIST ACTIVITIES (admin view — includes archived + definitions).

@@ -106,6 +106,8 @@
     .fb-answer { background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 8px; padding: 6px 9px; margin: 4px 0; font-size: 12px; color: var(--success); font-weight: 700; }
     .fb-mat { margin: 4px auto; }
     .fb-hint { color: var(--warn); font-size: 12px; }
+    .fb-tag { font-size: 11px; color: var(--muted); font-weight: 600; background: #f1f5f9; border-radius: 999px; padding: 1px 8px; }
+    .fb-tag.on { color: #166534; background: #dcfce7; }
 
     @media (max-width: 900px) {
       .act-layout { flex-direction: column; }
@@ -135,6 +137,8 @@
     .mc-icon { width: 44px; height: 44px; border-radius: 12px; display: grid; place-items: center; font-size: 22px; color: #fff; background: var(--mc, var(--primary)); }
     .mc-body h4 { font-size: 15px; }
     .mc-body p { font-size: 13px; color: var(--muted); line-height: 1.4; }
+    .mc-meta { font-size: 12px; color: var(--muted); margin-top: 6px; display: flex; gap: 10px; flex-wrap: wrap; }
+    .mc-meta b { color: var(--ink); font-weight: 600; }
     .pill { align-self: flex-start; font-size: 12px; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
     .pill.ok { background: #dcfce7; color: var(--success); }
     .pill.muted { background: #f1f3f9; color: var(--muted); }
@@ -618,6 +622,7 @@
         // Leaving an open module forfeits it and records the accumulated score.
         forfeitAttempt();
         toggleSide(false);
+        setView(view);
         return;
       }
       if (S.view === 'practice' && view !== 'practice') {
@@ -894,6 +899,8 @@
       const isInProgress = prog.status === 'In Progress';
       const isDone = prog.status === 'Finished';
       const score = prog.score;
+      const nSteps = a.stepCount || 0;
+      const mins = a.timeLimitMinutes || 20;
       let pill, btn, btnCls, sub;
       if (isInProgress) { pill = '<span class="pill warn">In Progress</span>'; btn = 'Start'; btnCls = 'primary'; sub = 'A previous attempt was left unfinished — starting will forfeit it and record your score'; }
       else if (isDone) { pill = '<span class="pill ok">Finished · ' + (score != null ? score + '%' : '—') + '</span>'; btn = 'Review'; btnCls = 'ghost'; sub = a.description || 'Completed — review your answers'; }
@@ -904,7 +911,9 @@
             <div class="mc-icon">${esc(actIcon(a))}</div>
             <button class="info-btn" onclick="openInfoModal('${a.slug}')" title="Module instructions">i</button>
           </div>
-          <div class="mc-body"><h4>${esc(a.title)}</h4><p>${esc(sub)}</p></div>
+          <div class="mc-body"><h4>${esc(a.title)}</h4><p>${esc(sub)}</p>
+            <div class="mc-meta"><span>⏱ <b>${mins}</b> min</span><span>📝 <b>${nSteps}</b> steps</span></div>
+          </div>
           ${pill}
           <div class="mc-actions">
             <button class="btn ghost sm" onclick="openPractice('${a.slug}')" title="Practice mode — unlimited attempts, no timer, not graded">🧪 Practice</button>
@@ -1137,7 +1146,7 @@
             <div class="vstep-actions">${actions}</div>
           </div>`;
         } else if (done) {
-          body = '<div class="vstep-body"><div class="reveal-note" style="background:#dcfce7;border-color:#bbf7d0;color:#166534">✓ Correct</div></div>';
+          body = '<div class="vstep-body"><div class="reveal-note" style="background:#dcfce7;border-color:#bbf7d0;color:#166534">✓ Correct — your answer:</div>' + practiceStepBody(s, S.practiceAnswers[s.key] || {}) + '</div>';
         }
         return `<div class="vstep ${isActive ? 'active' : ''} ${done ? 'done' : ''}">
           <div class="vstep-head"><span class="vstep-badge">${done ? '✓' : s.key}</span>
@@ -1600,7 +1609,7 @@
       const stepCards = revealedSteps.map(s => {
         const st = S.stepStatus[s.key];
         const att = S.stepAttempts[s.key] || { attempts: 0, status: 'not-started', grade: 0 };
-        const isActive = Number(s.key) === currentKey && !S.timerExpired && !S.revealed[s.key];
+        const isActive = Number(s.key) === currentKey && !S.timerExpired && !S.revealed[s.key] && st !== 'correct';
         const done = st === 'correct';
         const rev = st === 'revealed';
         const bad = st === 'wrong';
@@ -1625,6 +1634,12 @@
               ${ab}
               <button class="btn primary" onclick="checkStep(${s.key})">Check Step</button>
             </div>
+          </div>`;
+        } else if (done) {
+          // Keep completed steps visible so the student can review their answers.
+          body = `<div class="vstep-body">
+            <div class="reveal-note" style="background:#dcfce7;border-color:#bbf7d0;color:#166534">✓ Step ${s.key} complete — your answer (${att.grade}%)</div>
+            ${stepBodyHTML(s, S.answers[s.key] || {})}
           </div>`;
         } else if (rev && S.revealed[s.key]) {
           body = `<div class="vstep-body">
@@ -1780,6 +1795,7 @@
       if (!ops) return '';
       const steps = (S.definition && S.definition.steps) || [];
       const isGauss = slug === 'gaussian';
+      const limit = S.attemptLimit || 3;
       let h = '<aside class="formula-bar" id="formulaBar">';
       h += '<div class="fb-head">📐 ' + (isGauss ? 'Gaussian Elimination' : 'Gauss-Jordan Elimination') + '</div>';
       h += '<div class="fb-body">';
@@ -1788,23 +1804,26 @@
         ? 'Forward elimination to Row Echelon Form (zeros below each pivot), then back-substitution.'
         : 'Eliminate above <i>and</i> below each pivot until Reduced Row Echelon Form, then read off x.') + '</p>';
       h += '<div class="fb-op">Row operation: <b>R<sub>target</sub> ← m·R<sub>pivot</sub> − n·R<sub>target</sub></b></div>';
-      h += '<div class="fb-hint">💡 The correct operations reveal as you use your attempts on each step.</div>';
+      h += '<div class="fb-hint">💡 The correct operations reveal only after all ' + limit + ' attempts on a step are used.</div>';
       steps.forEach(s => {
         const st = S.stepAttempts[s.key] || { attempts: 0 };
         const used = st.attempts || 0;
         const stepOps = ops[s.key] || [];
+        // Reveal only once all attempts are consumed (or the step was revealed / timer expired).
+        const revealed = used >= limit || S.timerExpired || S.stepStatus[s.key] === 'revealed';
         h += '<div class="fb-step">';
-        h += '<div class="fb-step-title">Step ' + s.key + ' — ' + esc(s.title || '') + '</div>';
+        h += '<div class="fb-step-title">Step ' + s.key + ' — ' + esc(s.title || '') +
+          (revealed ? ' <span class="fb-tag on">revealed</span>' : ' <span class="fb-tag">' + used + '/' + limit + ' attempts</span>') + '</div>';
         const isSolutionStep = (isGauss && s.key === 4) || (!isGauss && s.key === 5);
         if (isSolutionStep) {
           const xs = stepOps[0] && stepOps[0].x;
-          if (used >= 1) {
+          if (revealed && stepOps[0]) {
             h += '<div class="fb-reveal">' + esc(stepOps[0].label) + '<br>x<sub>i</sub> = (b<sub>i</sub> − Σ a<sub>ij</sub>x<sub>j</sub>) / a<sub>ii</sub></div>';
+            if (xs) h += '<div class="fb-answer">x = (' + xs.map(v => fmtA(v)).join(', ') + ')</div>';
+          } else {
+            h += '<div class="fb-note">' + (s.prompt || 'Solve the system.') +
+              (used >= 1 ? ' <b>' + used + '/' + limit + ' attempts used — reveals after ' + limit + '.</b>' : '') + '</div>';
           }
-          if (used >= 2 && xs) {
-            h += '<div class="fb-answer">x = (' + xs.map(v => fmtA(v)).join(', ') + ')</div>';
-          }
-          if (used === 0) h += '<div class="fb-note">' + (s.prompt || 'Solve the system.') + '</div>';
           h += '</div>';
           return;
         }
@@ -1813,10 +1832,9 @@
           h += '</div>';
           return;
         }
-        if (used === 0) {
-          h += '<div class="fb-note">' + (s.prompt || 'Eliminate the entries around the pivot.') + '</div>';
-        } else if (used === 1) {
-          h += '<div class="fb-reveal">' + stepOps.map(o => '<div>' + esc(o.label) + '</div>').join('') + '</div>';
+        if (!revealed) {
+          h += '<div class="fb-note">' + (s.prompt || 'Eliminate the entries around the pivot.') +
+            (used >= 1 ? ' <b>' + used + '/' + limit + ' attempts used — reveals after ' + limit + '.</b>' : '') + '</div>';
         } else {
           h += '<div class="fb-reveal">' + stepOps.map(o => '<div>' + esc(o.label) + '</div>').join('') + '</div>';
           h += '<div class="fb-answer">Correct rows after this step:</div>';
